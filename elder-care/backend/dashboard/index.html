@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据后台 · 银龄守护</title>
+<style>
+  :root{
+    --paper:#FAF5F3; --screen:#FDFBFA;
+    --pink:#D2657F; --pink-soft:#F6DDE4; --pink-wash:#FBEEF1;
+    --cool:#3A505C; --ink:#2A2320; --muted:#8C817C; --line:#E8DFDB;
+    --amber:#B4722A; --amber-wash:#FBF0E2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+    padding:52px 64px 96px;
+  }
+  .serif{font-family:"Songti SC","Source Han Serif SC","SimSun",serif;}
+  .wrap{max-width:1320px;margin:0 auto;}
+
+  /* header */
+  .top{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:28px;border-bottom:1px solid var(--line);}
+  .kicker{font-size:12px;letter-spacing:3px;color:var(--muted);}
+  h1{font-size:38px;font-weight:400;letter-spacing:2px;margin-top:12px;line-height:1.3;}
+  .toolbar{display:flex;gap:22px;align-items:center;font-size:14px;color:var(--muted);}
+  .toolbar a{color:var(--pink);cursor:pointer;text-decoration:none;letter-spacing:1px;}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pink);margin-right:7px;vertical-align:1px;}
+  .dot.off{background:#B9B1AC;}
+
+  /* settings */
+  .settings{display:none;padding:26px 0 30px;border-bottom:1px solid var(--line);}
+  .settings.on{display:block;}
+  .fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:18px;}
+  .field label{display:block;font-size:12px;letter-spacing:2px;color:var(--muted);margin-bottom:8px;}
+  .field input{
+    width:100%;padding:11px 13px;font-size:14px;color:var(--ink);
+    background:var(--screen);border:1px solid var(--line);border-radius:2px;
+    font-family:inherit;
+  }
+  .field input:focus{outline:none;border-color:var(--pink);}
+  .hint{font-size:13px;color:var(--muted);margin-top:14px;line-height:1.9;}
+  .btn{
+    display:inline-block;margin-top:18px;padding:11px 26px;font-size:15px;letter-spacing:1px;
+    background:var(--pink);color:#fff;border:none;border-radius:2px;cursor:pointer;font-family:inherit;
+  }
+  .btn.ghost{background:transparent;color:var(--pink);border:1px solid var(--pink-soft);margin-left:10px;}
+
+  /* overview */
+  .overview{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;border-top:1px solid var(--line);}
+  .ov{padding:30px 0 30px 0;border-right:1px solid var(--line);padding-right:24px;}
+  .ov:last-child{border-right:none;padding-left:24px;}
+  .ov:not(:first-child){padding-left:24px;}
+  .ov .k{font-size:13px;letter-spacing:2px;color:var(--muted);}
+  .ov .v{font-size:44px;font-weight:300;color:var(--cool);letter-spacing:-1px;margin-top:14px;line-height:1;}
+  .ov .v small{font-size:13px;color:var(--muted);letter-spacing:0;margin-left:6px;}
+  .ov .s{font-size:12px;color:var(--muted);margin-top:10px;}
+
+  /* sections */
+  section{margin-top:56px;}
+  .sec-head{display:flex;justify-content:space-between;align-items:baseline;}
+  .sec-head h2{font-size:15px;font-weight:500;letter-spacing:3px;color:var(--muted);}
+  .sec-head span{font-size:13px;color:var(--muted);}
+
+  /* alerts */
+  .alert{display:flex;margin-top:18px;background:var(--pink-wash);}
+  .alert .bar{width:2px;background:var(--pink);flex:0 0 2px;}
+  .alert .body{padding:20px 24px;flex:1;}
+  .alert .h{font-size:17px;color:var(--pink);letter-spacing:1px;}
+  .alert .m{font-size:14px;color:var(--muted);margin-top:7px;line-height:1.9;}
+  .alert.L1{background:var(--amber-wash);}
+  .alert.L1 .bar{background:var(--amber);}
+  .alert.L1 .h{color:var(--amber);}
+
+  /* ai */
+  .ai-head{font-family:"Songti SC",serif;font-size:27px;letter-spacing:1.5px;margin-top:20px;line-height:1.6;}
+  .ai-p{font-size:16px;line-height:2;color:rgba(42,35,32,.86);margin-top:16px;max-width:760px;}
+  .list{margin-top:16px;}
+  .li{display:flex;gap:12px;font-size:15px;line-height:1.9;color:rgba(42,35,32,.86);padding:6px 0;}
+  .li i{width:5px;height:5px;border-radius:50%;background:var(--pink);display:block;margin-top:9px;flex:0 0 5px;}
+  .li.cool i{background:var(--cool);}
+  .foot-note{font-size:13px;color:var(--muted);margin-top:26px;line-height:1.9;}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;margin-top:16px;}
+  th{
+    text-align:left;font-size:12px;letter-spacing:2px;color:var(--muted);
+    font-weight:400;padding:12px 0;border-bottom:1px solid var(--line);
+  }
+  td{font-size:15px;padding:14px 0;border-bottom:1px solid var(--line);color:rgba(42,35,32,.9);}
+  td.num{font-size:17px;color:var(--cool);font-weight:300;}
+  td.time{font-size:13px;color:var(--muted);}
+  .grp-row td{font-size:12px;letter-spacing:3px;color:var(--muted);padding-top:30px;border-bottom:none;}
+  .badge{font-size:12px;letter-spacing:1px;padding:3px 9px;border-radius:100px;border:1px solid var(--line);color:var(--muted);}
+  .badge.ok{background:var(--pink-soft);border-color:transparent;color:var(--pink);}
+  .empty{font-size:14px;color:var(--muted);padding:18px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <div class="kicker">数据后台 · SUBJECT GRANDMA</div>
+      <h1 class="serif" id="title">奶奶的健康数据</h1>
+    </div>
+    <div class="toolbar">
+      <span id="connState"><i class="dot off"></i>演示数据</span>
+      <span id="updated">—</span>
+      <a id="toggleSettings">设置</a>
+      <a id="refresh">刷新</a>
+    </div>
+  </div>
+
+  <div class="settings" id="settings">
+    <div class="fields">
+      <div class="field">
+        <label>接口地址（CloudBase HTTP 访问服务）</label>
+        <input id="cfgUrl" placeholder="https://xxx.app.tcloudbase.com/api">
+      </div>
+      <div class="field">
+        <label>上报密钥 x-token</label>
+        <input id="cfgToken" placeholder="ec_...">
+      </div>
+      <div class="field">
+        <label>subjectId</label>
+        <input id="cfgSubject" placeholder="grandma">
+      </div>
+    </div>
+    <div class="hint">
+      填完点保存，页面会直接调 <code>GET /query</code> 拉真实数据。地址和密钥只存在你这台电脑的浏览器里，不会上传。
+    </div>
+    <button class="btn" id="saveCfg">保存并连接</button>
+    <button class="btn ghost" id="clearCfg">改回演示数据</button>
+  </div>
+
+  <div class="overview" id="overview"></div>
+
+  <section>
+    <div class="sec-head"><h2>告警</h2><span id="alertCount"></span></div>
+    <div id="alerts"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>AI 小结</h2><span id="aiAt">—</span></div>
+    <div id="ai"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>全部指标</h2><span id="metricCount"></span></div>
+    <table id="metrics"></table>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>最近原始数据</h2><span id="sampleCount"></span></div>
+    <table id="samples"></table>
+  </section>
+
+  <div class="foot-note">
+    数据由设备测量后经 App 上报，AI 小结由模型生成，仅供参考，不构成医疗建议。
+  </div>
+</div>
+
+<script>
+/* ---------- 指标字典（与 App 端 MetricCatalog 对齐） ---------- */
+const CATALOG = [
+  ['生命体征',[
+    ['heart_rate','心率','次/分'],['resting_heart_rate','静息心率','次/分'],
+    ['hrv_rmssd','心率变异性','ms'],['spo2','血氧','%'],
+    ['respiratory_rate','呼吸频率','次/分'],['body_temperature','体温','℃'],
+    ['skin_temperature','皮肤温度','℃'],['basal_body_temperature','基础体温','℃']
+  ]],
+  ['血压与血糖',[
+    ['blood_pressure_systolic','收缩压','mmHg'],['blood_pressure_diastolic','舒张压','mmHg'],
+    ['blood_glucose','血糖','mmol/L']
+  ]],
+  ['活动',[
+    ['steps','步数','步'],['distance','距离','km'],['floors_climbed','爬楼层数','层'],
+    ['total_calories','总消耗','kcal'],['active_calories','活动消耗','kcal'],['exercise_session','运动记录','次']
+  ]],
+  ['睡眠',[['sleep_duration','睡眠时长','小时']]],
+  ['身体成分',[
+    ['weight','体重','kg'],['body_fat','体脂率','%'],['bone_mass','骨量','kg'],
+    ['body_water','体水分','kg'],['vo2_max','最大摄氧量','ml/kg/min']
+  ]],
+  ['系统',[
+    ['phone_screen_minutes','手机使用时长','分钟'],['phone_unlock_count','解锁次数','次'],
+    ['data_freshness','数据新鲜度','小时'],['wear_status','佩戴状态','小时'],['battery_level','设备电量','%']
+  ]]
+];
+
+/* ---------- 演示数据（未配置接口时用） ---------- */
+const now = Date.now();
+const iso = (minAgo)=> new Date(now - minAgo*60000).toISOString();
+const DEMO = {
+  subject: { name:'奶奶', birthYear:1957, conditions:['hypertension','antihypertensive','arthritis'] },
+  samples: [
+    {metric:'heart_rate',valueNum:72,ts:iso(3)},
+    {metric:'resting_heart_rate',valueNum:68,ts:iso(600)},
+    {metric:'spo2',valueNum:96,ts:iso(5)},
+    {metric:'spo2',valueNum:92,ts:iso(400)},
+    {metric:'respiratory_rate',valueNum:16,ts:iso(600)},
+    {metric:'body_temperature',valueNum:36.5,ts:iso(120)},
+    {metric:'steps',valueNum:1240,ts:iso(30)},
+    {metric:'sleep_duration',valueNum:7.2,ts:iso(400)},
+    {metric:'weight',valueNum:58.4,ts:iso(1440)},
+    {metric:'phone_screen_minutes',valueNum:102,ts:iso(20)}
+  ],
+  alerts: [
+    {severity:'L2',label:'血氧',value:92,unit:'%',reason:'血氧偏低：92%',firedAt:iso(400)}
+  ],
+  ai: {
+    headline:'这周比上周安静。',
+    paragraphs:[
+      '走路一共 8,640 步，比上周少了三成。',
+      '血氧在周三夜里掉到 92%，持续十二分钟后回到 96%。',
+      '睡眠平均 6 小时 40 分，比上周短了四十分钟。'
+    ],
+    concerns:['血氧出现过一次夜间下降','活动量连续三天低于个人基线'],
+    suggestions:['今晚睡前再测一次血氧','白天陪她在家门口走十分钟'],
+    seeDoctor:false,
+    generatedAt: iso(120)
+  }
+};
+
+/* ---------- 状态 ---------- */
+let cfg = JSON.parse(localStorage.getItem('ec_cfg') || '{}');
+let data = DEMO;
+let live = false;
+
+const $ = (id)=>document.getElementById(id);
+const fmtTime = (t)=>{
+  if(!t) return '—';
+  const d = new Date(t);
+  return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+};
+
+function latestByMetric(samples){
+  const m = {};
+  for(const s of samples){
+    if(!m[s.metric] || new Date(s.ts) > new Date(m[s.metric].ts)) m[s.metric] = s;
+  }
+  return m;
+}
+
+function render(){
+  const latest = latestByMetric(data.samples || []);
+
+  $('title').textContent = (data.subject && data.subject.name ? data.subject.name : '家人') + '的健康数据';
+  $('connState').innerHTML = live
+    ? '<i class="dot"></i>已连接'
+    : '<i class="dot off"></i>演示数据';
+  $('updated').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+
+  /* 概览 */
+  const pick = (id)=>latest[id] ? latest[id].valueNum : null;
+  const fresh = data.samples && data.samples.length
+    ? Math.round((Date.now() - new Date(data.samples[0].ts).getTime())/3600000*10)/10 : null;
+
+  $('overview').innerHTML = [
+    ['心率', pick('heart_rate'), '次/分'],
+    ['血氧', pick('spo2'), '%'],
+    ['步数', pick('steps'), '步'],
+    ['数据新鲜度', fresh, '小时前']
+  ].map(([k,v,u])=>`
+    <div class="ov">
+      <div class="k">${k}</div>
+      <div class="v">${v===null||v===undefined ? '<span style="font-size:20px;color:#8C817C">暂无数据</span>' : v + '<small>'+u+'</small>'}</div>
+      <div class="s">${k==='数据新鲜度' ? '距最近一次上报' : '最近一次同步值'}</div>
+    </div>`).join('');
+
+  /* 告警 */
+  const alerts = data.alerts || [];
+  $('alertCount').textContent = alerts.length ? alerts.length + ' 条' : '本期无告警';
+  $('alerts').innerHTML = alerts.length
+    ? alerts.map(a=>`
+      <div class="alert ${a.severity==='L1'?'L1':''}">
+        <div class="bar"></div>
+        <div class="body">
+          <div class="h">${a.label||a.metric} ${a.value}${a.unit||''}</div>
+          <div class="m">${a.reason} · ${fmtTime(a.firedAt)}</div>
+        </div>
+      </div>`).join('')
+    : '<div class="empty">这一期没有触发任何告警。</div>';
+
+  /* AI */
+  const ai = data.ai;
+  if(ai){
+    $('aiAt').textContent = '生成于 ' + fmtTime(ai.generatedAt);
+    $('ai').innerHTML = `
+      <div class="ai-head serif">${ai.headline || ''}</div>
+      ${(ai.paragraphs||[]).map(p=>`<div class="ai-p">${p}</div>`).join('')}
+      ${(ai.concerns||[]).length ? `<div class="list">${ai.concerns.map(c=>`<div class="li"><i></i><span>${c}</span></div>`).join('')}</div>` : ''}
+      ${(ai.suggestions||[]).length ? `<div class="list">${ai.suggestions.map(c=>`<div class="li cool"><i></i><span>${c}</span></div>`).join('')}</div>` : ''}
+      <div class="foot-note">由 AI 根据本期数据生成，仅供参考，不构成医疗建议。</div>`;
+  } else {
+    $('aiAt').textContent = '未生成';
+    $('ai').innerHTML = '<div class="empty">还没有生成小结。调一次 POST /analyze 即可。</div>';
+  }
+
+  /* 指标表 */
+  let filled = 0, total = 0;
+  let rows = '';
+  for(const [group, list] of CATALOG){
+    rows += `<tr class="grp-row"><td colspan="4">${group}</td></tr>`;
+    for(const [id,label,unit] of list){
+      total++;
+      const s = latest[id];
+      if(s) filled++;
+      rows += `<tr>
+        <td>${label}</td>
+        <td class="num">${s ? s.valueNum + ' <span style="font-size:12px;color:#8C817C">'+unit+'</span>' : '—'}</td>
+        <td class="time">${s ? fmtTime(s.ts) : '—'}</td>
+        <td><span class="badge ${s?'ok':''}">${s?'有数据':'暂无数据'}</span></td>
+      </tr>`;
+    }
+  }
+  $('metrics').innerHTML = rows;
+  $('metricCount').textContent = `共 ${total} 项，${filled} 项有数据`;
+
+  /* 原始样本 */
+  const samples = (data.samples || []).slice(0,20);
+  $('sampleCount').textContent = samples.length + ' 条';
+  $('samples').innerHTML = samples.length
+    ? `<tr><th>指标</th><th>数值</th><th>时间</th><th>来源</th></tr>` +
+      samples.map(s=>`<tr>
+        <td>${s.metric}</td>
+        <td class="num">${s.valueNum}</td>
+        <td class="time">${fmtTime(s.ts)}</td>
+        <td class="time">${s.source || 'health_connect'}</td>
+      </tr>`).join('')
+    : '<tr><td class="empty">还没有上报数据。</td></tr>';
+}
+
+/* ---------- 拉数据 ---------- */
+async function load(){
+  if(!cfg.url || !cfg.token){
+    live = false;
+    data = DEMO;
+    render();
+    return;
+  }
+  try{
+    const res = await fetch(`${cfg.url.replace(/\/$/,'')}/query?subjectId=${encodeURIComponent(cfg.subject||'grandma')}&limit=200`, {
+      headers: { 'x-token': cfg.token }
+    });
+    const j = await res.json();
+    if(!j.ok) throw new Error(j.error || 'query failed');
+    live = true;
+    data = {
+      subject: j.subject || {},
+      samples: (j.samples || []).map(s=>({metric:s.metric, valueNum:s.valueNum, ts:s.ts, source:s.source})),
+      alerts: j.alerts || [],
+      ai: null
+    };
+    // 顺带取最近一次 AI 小结
+    try{
+      const a = await fetch(`${cfg.url.replace(/\/$/,'')}/analyze`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-token':cfg.token},
+        body: JSON.stringify({subjectId: cfg.subject||'grandma', period:'week'})
+      });
+      const aj = await a.json();
+      if(aj.ok && aj.report) data.ai = aj.report;
+    }catch(e){ /* AI 失败不影响主数据 */ }
+
+    render();
+  }catch(e){
+    live = false;
+    data = DEMO;
+    render();
+    $('connState').innerHTML = '<i class="dot" style="background:#B0473C"></i>连接失败，显示演示数据';
+    $('updated').textContent = String(e.message).slice(0,40);
+  }
+}
+
+/* ---------- 交互 ---------- */
+$('cfgUrl').value = cfg.url || '';
+$('cfgToken').value = cfg.token || '';
+$('cfgSubject').value = cfg.subject || 'grandma';
+
+$('toggleSettings').onclick = ()=> $('settings').classList.toggle('on');
+$('refresh').onclick = load;
+$('saveCfg').onclick = ()=>{
+  cfg = {
+    url: $('cfgUrl').value.trim(),
+    token: $('cfgToken').value.trim(),
+    subject: $('cfgSubject').value.trim() || 'grandma'
+  };
+  localStorage.setItem('ec_cfg', JSON.stringify(cfg));
+  $('settings').classList.remove('on');
+  load();
+};
+$('clearCfg').onclick = ()=>{
+  cfg = {};
+  localStorage.removeItem('ec_cfg');
+  $('cfgUrl').value = ''; $('cfgToken').value = ''; $('cfgSubject').value = 'grandma';
+  load();
+};
+
+load();
+</script>
+</body>
+</html>

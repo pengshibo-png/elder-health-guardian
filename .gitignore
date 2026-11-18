@@ -1,0 +1,19 @@
+# Android / Gradle
+**/build/
+**/.gradle/
+**/.kotlin/
+local.properties
+*.apk
+*.aab
+
+# Node
+node_modules/
+
+# 部署包（用 tools/build-api-zip.ps1 重建）
+elder-care/backend/dist/
+
+# IDE / 系统
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

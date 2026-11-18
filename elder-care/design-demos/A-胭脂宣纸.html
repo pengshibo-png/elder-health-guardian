@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>A · 胭脂宣纸</title>
+<style>
+  :root{
+    --paper:#FAF5F3;
+    --screen:#FDFBFA;
+    --pink:#D2657F;
+    --pink-soft:#F6DDE4;
+    --pink-wash:#FBEEF1;
+    --cool:#3A505C;
+    --cool-soft:#DCE6EA;
+    --ink:#2A2320;
+    --muted:#8C817C;
+    --line:#E8DFDB;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+    color:var(--ink);
+    padding:72px 64px 96px;
+    min-height:100vh;
+  }
+  .serif{font-family:"Songti SC","Source Han Serif SC","SimSun",serif;}
+
+  /* ---------- 展示板标题区 ---------- */
+  .board-head{max-width:1920px;margin:0 auto 56px;display:flex;justify-content:space-between;align-items:flex-end;}
+  .board-head h1{font-size:44px;font-weight:400;letter-spacing:2px;line-height:1.25;}
+  .board-head h1 em{font-style:normal;color:var(--pink);}
+  .board-head p{margin-top:14px;font-size:15px;color:var(--muted);letter-spacing:.5px;line-height:1.9;max-width:520px;}
+  .swatches{display:flex;gap:10px;align-items:center;}
+  .swatches i{width:26px;height:26px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.06);}
+
+  /* ---------- 平铺区 ---------- */
+  .lay{max-width:1920px;margin:0 auto;display:flex;gap:44px;align-items:flex-start;flex-wrap:wrap;}
+  .slot{display:flex;flex-direction:column;gap:14px;}
+  .slot .cap{font-size:12px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+  .slot.hero{margin-top:-18px;}
+  .slot.down{margin-top:46px;}
+
+  /* ---------- 设备外壳（按 android_frame.jsx 规格移植） ---------- */
+  .phone{background:#1a1a1a;border-radius:44px;padding:10px;box-shadow:0 0 0 2px #2a2a2a,0 26px 70px rgba(58,40,44,.16);}
+  .phone.small{transform:scale(.92);transform-origin:top left;}
+  .screen-wrap{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:var(--screen);}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:500;color:#3a3330;z-index:20;pointer-events:none;}
+  .punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30;}
+  .viewport{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;}
+  .navbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10;}
+  .navbar i{width:100px;height:4px;background:rgba(0,0,0,.35);border-radius:999px;}
+
+  /* ---------- 屏幕 ---------- */
+  .scr{position:absolute;inset:0;display:none;flex-direction:column;padding:26px 34px 0;}
+  .scr.on{display:flex;}
+  .scr h2{font-size:31px;font-weight:400;line-height:1.4;letter-spacing:1px;}
+  .scr .sub{margin-top:10px;font-size:14px;color:var(--muted);letter-spacing:.6px;}
+  .rule{height:1px;background:var(--line);margin:26px 0;}
+  .body{flex:1;overflow:hidden;}
+
+  .big-num{font-size:46px;line-height:1;color:var(--cool);font-weight:300;letter-spacing:-1px;}
+  .big-num small{font-size:14px;color:var(--muted);margin-left:6px;letter-spacing:0;}
+
+  .trio{display:flex;flex-direction:column;gap:34px;margin-top:34px;}
+  .trio .row{display:flex;align-items:flex-end;justify-content:space-between;}
+  .trio .k{font-size:15px;color:var(--muted);letter-spacing:1px;}
+
+  .mline{display:flex;align-items:baseline;justify-content:space-between;padding:19px 0;border-bottom:1px solid var(--line);}
+  .mline .n{font-size:16px;letter-spacing:.6px;}
+  .mline .v{font-size:19px;color:var(--cool);font-weight:300;}
+  .mline .v em{font-size:12px;color:var(--muted);font-style:normal;margin-left:4px;}
+
+  .alert{padding:26px 24px;background:var(--pink-wash);border-radius:2px;margin-top:8px;border-left:2px solid var(--pink);}
+  .alert h3{font-size:19px;font-weight:400;color:var(--pink);letter-spacing:1px;}
+  .alert p{margin-top:12px;font-size:14px;line-height:2;color:#6E5A5F;}
+  .quote{margin-top:44px;font-size:20px;line-height:2.1;color:var(--cool);letter-spacing:2px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
+  .chip{padding:9px 15px;font-size:14px;border:1px solid var(--line);border-radius:100px;color:#6b5f5b;letter-spacing:.5px;}
+  .chip.on{background:var(--pink-soft);border-color:var(--pink-soft);color:var(--pink);}
+
+  /* tab */
+  .tabbar{display:flex;justify-content:space-between;padding:18px 34px 26px;border-top:1px solid var(--line);background:var(--screen);}
+  .tab{font-size:14px;letter-spacing:2px;color:#B7ACA8;cursor:pointer;padding-bottom:6px;border-bottom:1px solid transparent;transition:.2s;}
+  .tab.on{color:var(--pink);border-bottom-color:var(--pink);}
+  .tab:hover{color:var(--pink);}
+</style>
+</head>
+<body>
+
+<div class="board-head">
+  <div>
+    <h1 class="serif">胭脂<em>宣纸</em></h1>
+    <p>把健康数据当成家书来排版：宣纸底、胭脂色作批注、冷灰蓝承载数字。留白不是空的，是让老人一眼只看见一句话。</p>
+  </div>
+  <div class="swatches">
+    <i style="background:#FAF5F3"></i>
+    <i style="background:#D2657F"></i>
+    <i style="background:#F6DDE4"></i>
+    <i style="background:#3A505C"></i>
+    <i style="background:#2A2320"></i>
+  </div>
+</div>
+
+<div class="lay">
+
+  <div class="slot hero">
+    <div class="cap">01 · 首页</div>
+    <div class="phone">
+      <div class="screen-wrap">
+        <div class="statusbar"><span>8:26</span><span>⌁ ▮</span></div>
+        <div class="punch"></div>
+        <div class="viewport">
+          <div class="scr on" data-s="home">
+            <h2 class="serif">外婆今天<br>很好。</h2>
+            <div class="sub">手表与戒指都在，三分钟前刚更新</div>
+            <div class="body">
+              <div class="trio">
+                <div class="row"><span class="k">心跳</span><span class="big-num">72<small>次/分</small></span></div>
+                <div class="row"><span class="k">血氧</span><span class="big-num">96<small>%</small></span></div>
+                <div class="row"><span class="k">今天走路</span><span class="big-num">1240<small>步</small></span></div>
+              </div>
+              <div class="rule"></div>
+              <div class="quote serif">都挺好，<br>不用惦记。</div>
+            </div>
+            <div class="tabbar">
+              <span class="tab on" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+
+          <div class="scr" data-s="metrics">
+            <h2 class="serif">今天的数</h2>
+            <div class="sub">共 28 项指标，12 项有数据</div>
+            <div class="body">
+              <div class="rule" style="margin-top:22px"></div>
+              <div class="mline"><span class="n">心率</span><span class="v">72<em>次/分</em></span></div>
+              <div class="mline"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+              <div class="mline"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+              <div class="mline"><span class="n">呼吸频率</span><span class="v">16<em>次/分</em></span></div>
+              <div class="mline"><span class="n">睡眠</span><span class="v">7.2<em>小时</em></span></div>
+              <div class="mline"><span class="n">步数</span><span class="v">1240<em>步</em></span></div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab on" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+
+          <div class="scr" data-s="alert">
+            <h2 class="serif">有一次<br>偏低</h2>
+            <div class="sub">今天 06:40</div>
+            <div class="body">
+              <div class="alert">
+                <h3>血氧 92%</h3>
+                <p>持续了十二分钟，已经回到 96%。<br>今晚睡前再测一次就好。</p>
+              </div>
+              <div class="quote serif" style="margin-top:56px;color:var(--muted);font-size:17px;">不需要现在做什么。</div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab on" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+
+          <div class="scr" data-s="setting">
+            <h2 class="serif">她的情况</h2>
+            <div class="sub">勾选后会影响预警的松紧</div>
+            <div class="body">
+              <div style="margin-top:26px;font-size:13px;letter-spacing:2px;color:var(--muted)">长期用药</div>
+              <div class="chips">
+                <span class="chip on">降压药</span>
+                <span class="chip">β受体阻滞剂</span>
+                <span class="chip">抗凝药</span>
+              </div>
+              <div style="margin-top:34px;font-size:13px;letter-spacing:2px;color:var(--muted)">基础病</div>
+              <div class="chips">
+                <span class="chip on">高血压</span>
+                <span class="chip">房颤</span>
+                <span class="chip on">骨关节炎</span>
+                <span class="chip">糖尿病</span>
+              </div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab on" data-go="setting">设置</span>
+            </div>
+          </div>
+        </div>
+        <div class="navbar"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slot down">
+    <div class="cap">02 · 指标</div>
+    <div class="phone small">
+      <div class="screen-wrap">
+        <div class="statusbar"><span>8:27</span><span>⌁ ▮</span></div>
+        <div class="punch"></div>
+        <div class="viewport">
+          <div class="scr on" data-s="home">
+            <h2 class="serif">外婆今天<br>很好。</h2>
+            <div class="sub">手表与戒指都在，三分钟前刚更新</div>
+            <div class="body">
+              <div class="trio">
+                <div class="row"><span class="k">心跳</span><span class="big-num">72<small>次/分</small></span></div>
+                <div class="row"><span class="k">血氧</span><span class="big-num">96<small>%</small></span></div>
+                <div class="row"><span class="k">今天走路</span><span class="big-num">1240<small>步</small></span></div>
+              </div>
+              <div class="rule"></div>
+              <div class="quote serif">都挺好，<br>不用惦记。</div>
+            </div>
+            <div class="tabbar">
+              <span class="tab on" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr on" data-s="metrics">
+            <h2 class="serif">今天的数</h2>
+            <div class="sub">共 28 项指标，12 项有数据</div>
+            <div class="body">
+              <div class="rule" style="margin-top:22px"></div>
+              <div class="mline"><span class="n">心率</span><span class="v">72<em>次/分</em></span></div>
+              <div class="mline"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+              <div class="mline"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+              <div class="mline"><span class="n">呼吸频率</span><span class="v">16<em>次/分</em></span></div>
+              <div class="mline"><span class="n">睡眠</span><span class="v">7.2<em>小时</em></span></div>
+              <div class="mline"><span class="n">步数</span><span class="v">1240<em>步</em></span></div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab on" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr" data-s="alert">
+            <h2 class="serif">有一次<br>偏低</h2>
+            <div class="sub">今天 06:40</div>
+            <div class="body">
+              <div class="alert">
+                <h3>血氧 92%</h3>
+                <p>持续了十二分钟，已经回到 96%。<br>今晚睡前再测一次就好。</p>
+              </div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab on" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr" data-s="setting">
+            <h2 class="serif">她的情况</h2>
+            <div class="sub">勾选后会影响预警的松紧</div>
+            <div class="body">
+              <div style="margin-top:26px;font-size:13px;letter-spacing:2px;color:var(--muted)">长期用药</div>
+              <div class="chips">
+                <span class="chip on">降压药</span>
+                <span class="chip">β受体阻滞剂</span>
+                <span class="chip">抗凝药</span>
+              </div>
+              <div style="margin-top:34px;font-size:13px;letter-spacing:2px;color:var(--muted)">基础病</div>
+              <div class="chips">
+                <span class="chip on">高血压</span>
+                <span class="chip">房颤</span>
+                <span class="chip on">骨关节炎</span>
+                <span class="chip">糖尿病</span>
+              </div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab on" data-go="setting">设置</span>
+            </div>
+          </div>
+        </div>
+        <div class="navbar"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slot">
+    <div class="cap">03 · 提醒</div>
+    <div class="phone small">
+      <div class="screen-wrap">
+        <div class="statusbar"><span>8:28</span><span>⌁ ▮</span></div>
+        <div class="punch"></div>
+        <div class="viewport">
+          <div class="scr on" data-s="home">
+            <h2 class="serif">外婆今天<br>很好。</h2>
+            <div class="sub">手表与戒指都在，三分钟前刚更新</div>
+            <div class="body">
+              <div class="trio">
+                <div class="row"><span class="k">心跳</span><span class="big-num">72<small>次/分</small></span></div>
+                <div class="row"><span class="k">血氧</span><span class="big-num">96<small>%</small></span></div>
+                <div class="row"><span class="k">今天走路</span><span class="big-num">1240<small>步</small></span></div>
+              </div>
+              <div class="rule"></div>
+              <div class="quote serif">都挺好，<br>不用惦记。</div>
+            </div>
+            <div class="tabbar">
+              <span class="tab on" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr" data-s="metrics">
+            <h2 class="serif">今天的数</h2>
+            <div class="sub">共 28 项指标，12 项有数据</div>
+            <div class="body">
+              <div class="rule" style="margin-top:22px"></div>
+              <div class="mline"><span class="n">心率</span><span class="v">72<em>次/分</em></span></div>
+              <div class="mline"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+              <div class="mline"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+              <div class="mline"><span class="n">呼吸频率</span><span class="v">16<em>次/分</em></span></div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab on" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr on" data-s="alert">
+            <h2 class="serif">有一次<br>偏低</h2>
+            <div class="sub">今天 06:40</div>
+            <div class="body">
+              <div class="alert">
+                <h3>血氧 92%</h3>
+                <p>持续了十二分钟，已经回到 96%。<br>今晚睡前再测一次就好。</p>
+              </div>
+              <div class="quote serif" style="margin-top:56px;color:var(--muted);font-size:17px;">不需要现在做什么。</div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab on" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr" data-s="setting">
+            <h2 class="serif">她的情况</h2>
+            <div class="sub">勾选后会影响预警的松紧</div>
+            <div class="body">
+              <div style="margin-top:26px;font-size:13px;letter-spacing:2px;color:var(--muted)">基础病</div>
+              <div class="chips">
+                <span class="chip on">高血压</span>
+                <span class="chip">房颤</span>
+                <span class="chip on">骨关节炎</span>
+              </div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab on" data-go="setting">设置</span>
+            </div>
+          </div>
+        </div>
+        <div class="navbar"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slot down">
+    <div class="cap">04 · 设置</div>
+    <div class="phone small">
+      <div class="screen-wrap">
+        <div class="statusbar"><span>8:29</span><span>⌁ ▮</span></div>
+        <div class="punch"></div>
+        <div class="viewport">
+          <div class="scr on" data-s="home">
+            <h2 class="serif">外婆今天<br>很好。</h2>
+            <div class="sub">手表与戒指都在，三分钟前刚更新</div>
+            <div class="body">
+              <div class="trio">
+                <div class="row"><span class="k">心跳</span><span class="big-num">72<small>次/分</small></span></div>
+                <div class="row"><span class="k">血氧</span><span class="big-num">96<small>%</small></span></div>
+                <div class="row"><span class="k">今天走路</span><span class="big-num">1240<small>步</small></span></div>
+              </div>
+              <div class="rule"></div>
+              <div class="quote serif">都挺好，<br>不用惦记。</div>
+            </div>
+            <div class="tabbar">
+              <span class="tab on" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr" data-s="metrics">
+            <h2 class="serif">今天的数</h2>
+            <div class="sub">共 28 项指标</div>
+            <div class="body"><div class="rule" style="margin-top:22px"></div>
+              <div class="mline"><span class="n">心率</span><span class="v">72<em>次/分</em></span></div>
+              <div class="mline"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab on" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr" data-s="alert">
+            <h2 class="serif">有一次<br>偏低</h2>
+            <div class="sub">今天 06:40</div>
+            <div class="body">
+              <div class="alert"><h3>血氧 92%</h3><p>持续十二分钟，已回到 96%。</p></div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab on" data-go="alert">提醒</span>
+              <span class="tab" data-go="setting">设置</span>
+            </div>
+          </div>
+          <div class="scr on" data-s="setting">
+            <h2 class="serif">她的情况</h2>
+            <div class="sub">勾选后会影响预警的松紧</div>
+            <div class="body">
+              <div style="margin-top:26px;font-size:13px;letter-spacing:2px;color:var(--muted)">长期用药</div>
+              <div class="chips">
+                <span class="chip on">降压药</span>
+                <span class="chip">β受体阻滞剂</span>
+                <span class="chip">抗凝药</span>
+              </div>
+              <div style="margin-top:34px;font-size:13px;letter-spacing:2px;color:var(--muted)">基础病</div>
+              <div class="chips">
+                <span class="chip on">高血压</span>
+                <span class="chip">房颤</span>
+                <span class="chip on">骨关节炎</span>
+                <span class="chip">糖尿病</span>
+              </div>
+            </div>
+            <div class="tabbar">
+              <span class="tab" data-go="home">首页</span>
+              <span class="tab" data-go="metrics">指标</span>
+              <span class="tab" data-go="alert">提醒</span>
+              <span class="tab on" data-go="setting">设置</span>
+            </div>
+          </div>
+        </div>
+        <div class="navbar"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 初始化：按每台手机的标题（.cap）决定显示哪一屏，并同步底部 tab
+  (function(){
+    var map = {'首页':'home','指标':'metrics','提醒':'alert','设置':'setting'};
+    document.querySelectorAll('.slot').forEach(function(slot){
+      var capEl = slot.querySelector('.cap');
+      var phone = slot.querySelector('.phone');
+      if(!capEl || !phone) return;
+      var cap = capEl.textContent, key = null;
+      Object.keys(map).forEach(function(k){ if(cap.indexOf(k) >= 0) key = map[k]; });
+      if(!key) return;
+      phone.querySelectorAll('.scr').forEach(function(s){
+        s.classList.toggle('on', s.getAttribute('data-s') === key);
+      });
+      phone.querySelectorAll('.tab').forEach(function(t){
+        t.classList.toggle('on', t.getAttribute('data-go') === key);
+      });
+    });
+  })();
+  document.querySelectorAll('.phone').forEach(function(phone){
+    phone.querySelectorAll('[data-go]').forEach(function(tab){
+      tab.addEventListener('click', function(){
+        var target = tab.getAttribute('data-go');
+        phone.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('on'); });
+        tab.classList.add('on');
+        phone.querySelectorAll('.scr').forEach(function(s){
+          s.classList.toggle('on', s.getAttribute('data-s') === target);
+        });
+      });
+    });
+  });
+</script>
+</body>
+</html>

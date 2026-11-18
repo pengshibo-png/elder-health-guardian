@@ -1,0 +1,12 @@
+{
+  "name": "elder-care-api",
+  "version": "1.0.0",
+  "description": "银龄守护云端 API：上报 / 查询 / 规则判定",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

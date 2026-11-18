@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>C · 极简诗句</title>
+<style>
+  :root{
+    --white:#FFFFFF;
+    --pink:#C9738A;
+    --pink-10:#F7EAEE;
+    --ink:#1C1B1D;
+    --muted:#9A979C;
+    --line:#EDEBEE;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--white);
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+    color:var(--ink);
+    padding:72px 50px 120px;
+  }
+
+  .head{max-width:1920px;margin:0 auto 84px;display:flex;justify-content:space-between;align-items:flex-start;}
+  .head h1{font-size:52px;font-weight:200;letter-spacing:14px;}
+  .head h1 b{font-weight:200;color:var(--pink);}
+  .head p{margin-top:26px;font-size:14px;color:var(--muted);line-height:2.2;letter-spacing:1px;max-width:430px;}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--pink);margin-top:14px;}
+
+  .lay{max-width:1920px;margin:0 auto;display:flex;gap:30px;align-items:flex-start;flex-wrap:wrap;}
+  .slot{display:flex;flex-direction:column;gap:16px;}
+  .cap{font-size:10px;letter-spacing:3px;color:#C9C6CB;}
+  .hero{margin-top:-26px;}
+  .down{margin-top:66px;}
+
+  .phone{background:#111;border-radius:44px;padding:10px;box-shadow:0 22px 60px rgba(0,0,0,.10);}
+  .wrap{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:var(--white);}
+  .sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:12px;color:#9c9a9e;z-index:20;letter-spacing:.5px;}
+  .punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30;}
+  .vp{position:absolute;top:32px;left:0;right:0;bottom:24px;}
+  .nbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10;}
+  .nbar i{width:100px;height:3px;background:rgba(0,0,0,.25);border-radius:99px;}
+
+  .scr{position:absolute;inset:0;display:none;flex-direction:column;padding:52px 46px 0;}
+  .scr.on{display:flex;}
+  .fill{flex:1;}
+
+  .kicker{font-size:11px;letter-spacing:4px;color:var(--muted);}
+  .huge{font-size:96px;font-weight:100;letter-spacing:-4px;line-height:1;margin-top:24px;}
+  .huge small{font-size:14px;font-weight:300;letter-spacing:2px;color:var(--muted);margin-left:10px;}
+  .line-s{margin-top:18px;font-size:15px;color:var(--muted);letter-spacing:2px;font-weight:300;}
+  .poem{margin-top:auto;margin-bottom:56px;font-size:20px;line-height:2.4;letter-spacing:4px;font-weight:200;}
+  .poem span{color:var(--pink);}
+
+  .lst{margin-top:56px;}
+  .lst .r{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0;border-bottom:1px solid var(--line);}
+  .lst .r:first-child{border-top:1px solid var(--line);}
+  .lst .n{font-size:15px;letter-spacing:3px;font-weight:300;color:#4A484C;}
+  .lst .v{font-size:28px;font-weight:200;letter-spacing:-1px;}
+  .lst .v em{font-size:11px;color:var(--muted);font-style:normal;letter-spacing:1px;margin-left:6px;}
+
+  .one{margin-top:96px;font-size:26px;font-weight:200;line-height:2;letter-spacing:3px;}
+  .one b{color:var(--pink);font-weight:200;}
+  .note{margin-top:30px;font-size:13px;color:var(--muted);line-height:2.2;letter-spacing:1.5px;}
+
+  .opts{margin-top:64px;}
+  .opt{display:flex;align-items:center;gap:16px;padding:20px 0;border-bottom:1px solid var(--line);cursor:pointer;}
+  .opt .b{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;}
+  .opt.on .b{background:var(--pink);}
+  .opt .t{font-size:16px;font-weight:300;letter-spacing:2px;color:#55525A;}
+  .opt.on .t{color:var(--ink);}
+  .grp-title{margin-top:44px;font-size:10px;letter-spacing:4px;color:#C9C6CB;}
+
+  .tabs{display:flex;gap:26px;padding:0 46px 30px;}
+  .tabs i{font-style:normal;font-size:11px;letter-spacing:3px;color:#D2CFD4;cursor:pointer;transition:.2s;}
+  .tabs i.on{color:var(--pink);}
+  .tabs i:hover{color:var(--pink);}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div>
+    <h1>极<b>简</b></h1>
+    <p>一屏只回答一件事。数字放大到接近海报的字号，其余全部删掉——包括卡片、边框、图标。</p>
+  </div>
+  <div class="dot"></div>
+</div>
+
+<div class="lay">
+
+  <!-- 01 -->
+  <div class="slot hero">
+    <div class="cap">01 · 心跳</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:26</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr on" data-s="a">
+          <div class="kicker">心跳</div>
+          <div class="huge">72<small>次 / 分</small></div>
+          <div class="line-s">三分钟前 · 与平时一致</div>
+          <div class="fill"></div>
+          <div class="poem">今天，<br><span>很好。</span></div>
+          <div class="tabs"><i class="on" data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="b">
+          <div class="kicker">今天的数</div>
+          <div class="lst">
+            <div class="r"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+            <div class="r"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+            <div class="r"><span class="n">呼吸</span><span class="v">16<em>次/分</em></span></div>
+            <div class="r"><span class="n">睡眠</span><span class="v">7.2<em>小时</em></span></div>
+            <div class="r"><span class="n">走路</span><span class="v">1240<em>步</em></span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i class="on" data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="c">
+          <div class="kicker">提醒</div>
+          <div class="one">06:40<br>血氧 <b>92%</b></div>
+          <div class="note">持续十二分钟，已回到 96%。<br>今晚睡前再测一次就好。</div>
+          <div class="fill"></div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i class="on" data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="d">
+          <div class="kicker">她的情况</div>
+          <div class="grp-title">长期用药</div>
+          <div class="opts" style="margin-top:12px">
+            <div class="opt on"><span class="b"></span><span class="t">降压药</span></div>
+            <div class="opt"><span class="b"></span><span class="t">β受体阻滞剂</span></div>
+            <div class="opt"><span class="b"></span><span class="t">抗凝药</span></div>
+          </div>
+          <div class="grp-title">基础病</div>
+          <div class="opts" style="margin-top:12px">
+            <div class="opt on"><span class="b"></span><span class="t">高血压</span></div>
+            <div class="opt"><span class="b"></span><span class="t">房颤</span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i class="on" data-go="d">她的情况</i></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+  <!-- 02 -->
+  <div class="slot down">
+    <div class="cap">02 · 全部</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:27</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr" data-s="a">
+          <div class="kicker">心跳</div>
+          <div class="huge">72<small>次 / 分</small></div>
+          <div class="line-s">三分钟前 · 与平时一致</div>
+          <div class="fill"></div>
+          <div class="poem">今天，<br><span>很好。</span></div>
+          <div class="tabs"><i class="on" data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr on" data-s="b">
+          <div class="kicker">今天的数</div>
+          <div class="lst">
+            <div class="r"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+            <div class="r"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+            <div class="r"><span class="n">呼吸</span><span class="v">16<em>次/分</em></span></div>
+            <div class="r"><span class="n">睡眠</span><span class="v">7.2<em>小时</em></span></div>
+            <div class="r"><span class="n">走路</span><span class="v">1240<em>步</em></span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i class="on" data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="c">
+          <div class="kicker">提醒</div>
+          <div class="one">06:40<br>血氧 <b>92%</b></div>
+          <div class="note">持续十二分钟，已回到 96%。</div>
+          <div class="fill"></div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i class="on" data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="d">
+          <div class="kicker">她的情况</div>
+          <div class="grp-title">基础病</div>
+          <div class="opts" style="margin-top:12px">
+            <div class="opt on"><span class="b"></span><span class="t">高血压</span></div>
+            <div class="opt"><span class="b"></span><span class="t">房颤</span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i class="on" data-go="d">她的情况</i></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+  <!-- 03 -->
+  <div class="slot">
+    <div class="cap">03 · 提醒</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:28</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr" data-s="a">
+          <div class="kicker">心跳</div>
+          <div class="huge">72<small>次 / 分</small></div>
+          <div class="line-s">三分钟前 · 与平时一致</div>
+          <div class="fill"></div>
+          <div class="poem">今天，<br><span>很好。</span></div>
+          <div class="tabs"><i class="on" data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="b">
+          <div class="kicker">今天的数</div>
+          <div class="lst">
+            <div class="r"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+            <div class="r"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i class="on" data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr on" data-s="c">
+          <div class="kicker">提醒</div>
+          <div class="one">06:40<br>血氧 <b>92%</b></div>
+          <div class="note">持续十二分钟，已回到 96%。<br>今晚睡前再测一次就好</div>
+          <div class="fill"></div>
+          <div class="poem" style="font-size:15px;letter-spacing:3px;color:#B9B6BB">不需要现在做什么。</div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i class="on" data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="d">
+          <div class="kicker">她的情况</div>
+          <div class="grp-title">基础病</div>
+          <div class="opts" style="margin-top:12px">
+            <div class="opt on"><span class="b"></span><span class="t">高血压</span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i class="on" data-go="d">她的情况</i></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+  <!-- 04 -->
+  <div class="slot down">
+    <div class="cap">04 · 她的情况</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:29</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr" data-s="a">
+          <div class="kicker">心跳</div>
+          <div class="huge">72<small>次 / 分</small></div>
+          <div class="line-s">三分钟前 · 与平时一致</div>
+          <div class="fill"></div>
+          <div class="poem">今天，<br><span>很好。</span></div>
+          <div class="tabs"><i class="on" data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="b">
+          <div class="kicker">今天的数</div>
+          <div class="lst">
+            <div class="r"><span class="n">血氧</span><span class="v">96<em>%</em></span></div>
+            <div class="r"><span class="n">静息心率</span><span class="v">68<em>次/分</em></span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i class="on" data-go="b">全部</i><i data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr" data-s="c">
+          <div class="kicker">提醒</div>
+          <div class="one">06:40<br>血氧 <b>92%</b></div>
+          <div class="note">持续十二分钟，已回到 96%。</div>
+          <div class="fill"></div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i class="on" data-go="c">提醒</i><i data-go="d">她的情况</i></div>
+        </div>
+        <div class="scr on" data-s="d">
+          <div class="kicker">她的情况</div>
+          <div class="grp-title">长期用药</div>
+          <div class="opts" style="margin-top:12px">
+            <div class="opt on"><span class="b"></span><span class="t">降压药</span></div>
+            <div class="opt"><span class="b"></span><span class="t">β受体阻滞剂</span></div>
+            <div class="opt"><span class="b"></span><span class="t">抗凝药</span></div>
+          </div>
+          <div class="grp-title">基础病</div>
+          <div class="opts" style="margin-top:12px">
+            <div class="opt on"><span class="b"></span><span class="t">高血压</span></div>
+            <div class="opt"><span class="b"></span><span class="t">房颤</span></div>
+          </div>
+          <div class="tabs"><i data-go="a">心跳</i><i data-go="b">全部</i><i data-go="c">提醒</i><i class="on" data-go="d">她的情况</i></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var map = {'心跳':'a','全部':'b','提醒':'c','她的情况':'d'};
+  document.querySelectorAll('.slot').forEach(function(slot){
+    var capEl = slot.querySelector('.cap');
+    var phone = slot.querySelector('.phone');
+    if(!capEl || !phone) return;
+    var cap = capEl.textContent, key = null;
+    Object.keys(map).forEach(function(k){ if(cap.indexOf(k) >= 0) key = map[k]; });
+    if(!key) return;
+    phone.querySelectorAll('.scr').forEach(function(s){
+      s.classList.toggle('on', s.getAttribute('data-s') === key);
+    });
+    phone.querySelectorAll('.tabs i').forEach(function(t){
+      t.classList.toggle('on', t.getAttribute('data-go') === key);
+    });
+  });
+})();
+document.querySelectorAll('.phone').forEach(function(p){
+  p.querySelectorAll('[data-go]').forEach(function(t){
+    t.addEventListener('click', function(){
+      var g = t.getAttribute('data-go');
+      p.querySelectorAll('.tabs i').forEach(function(x){x.classList.remove('on')});
+      t.classList.add('on');
+      p.querySelectorAll('.scr').forEach(function(s){
+        s.classList.toggle('on', s.getAttribute('data-s') === g);
+      });
+    });
+  });
+  p.querySelectorAll('.opt').forEach(function(o){
+    o.addEventListener('click', function(){ o.classList.toggle('on'); });
+  });
+});
+</script>
+</body>
+</html>

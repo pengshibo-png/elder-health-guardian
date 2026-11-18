@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>B · 晨昏</title>
+<style>
+  :root{
+    --bg:#F2F1F4;
+    --card:#FFFFFF;
+    --warm:#E4738C;
+    --warm-2:#FBE3E8;
+    --cool:#5C7C8C;
+    --cool-2:#E2EDF1;
+    --ink:#242629;
+    --muted:#8A8D93;
+    --line:#E6E5E9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+    color:var(--ink);
+    padding:72px 64px 100px;
+  }
+
+  .head{max-width:1920px;margin:0 auto 52px;display:flex;justify-content:space-between;align-items:flex-end;gap:40px;}
+  .head h1{font-size:46px;font-weight:600;letter-spacing:-1px;}
+  .head h1 span{color:var(--warm);}
+  .head h1 em{font-style:normal;color:var(--cool);}
+  .head p{margin-top:14px;font-size:15px;color:var(--muted);line-height:1.9;max-width:520px;letter-spacing:.3px;}
+  .tempbar{width:220px;height:6px;border-radius:99px;background:linear-gradient(90deg,var(--cool) 0%,#C9CFD4 48%,var(--warm) 100%);}
+  .legend{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;letter-spacing:1px;color:var(--muted);}
+
+  .lay{max-width:1920px;margin:0 auto;display:flex;gap:40px;align-items:flex-start;flex-wrap:wrap;}
+  .slot{display:flex;flex-direction:column;gap:13px;}
+  .cap{font-size:11px;letter-spacing:2px;color:var(--muted);}
+  .hero{margin-top:-16px;}
+  .down{margin-top:52px;}
+
+  .phone{background:#15171a;border-radius:44px;padding:10px;box-shadow:0 0 0 2px #26282c,0 26px 70px rgba(40,50,60,.18);}
+  .wrap{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:var(--bg);}
+  .sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;color:#3b3d40;z-index:20;}
+  .punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30;}
+  .vp{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;}
+  .nbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10;}
+  .nbar i{width:100px;height:4px;background:rgba(0,0,0,.32);border-radius:99px;}
+
+  .scr{position:absolute;inset:0;display:none;flex-direction:column;padding:24px 28px 0;}
+  .scr.on{display:flex;}
+  .vp-body{flex:1;overflow:hidden;}
+
+  h2{font-size:26px;font-weight:600;letter-spacing:-.5px;}
+  .sub{margin-top:8px;font-size:13px;color:var(--muted);}
+
+  .split{display:flex;flex-direction:column;gap:12px;margin-top:22px;}
+  .pane{border-radius:20px;padding:18px 20px;}
+  .pane.warm{background:var(--warm-2);}
+  .pane.cool{background:var(--cool-2);}
+  .pane .lbl{font-size:11px;letter-spacing:2px;color:var(--muted);}
+  .pane .num{font-size:38px;font-weight:600;letter-spacing:-1px;margin-top:8px;}
+  .pane.warm .num{color:var(--warm);}
+  .pane.cool .num{color:var(--cool);}
+  .pane .num small{font-size:12px;font-weight:400;color:var(--muted);margin-left:5px;}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;}
+  .cell{background:var(--card);border-radius:18px;padding:15px 16px;}
+  .cell .t{font-size:12px;color:var(--muted);letter-spacing:.5px;}
+  .cell .v{font-size:26px;font-weight:600;margin-top:8px;letter-spacing:-.5px;}
+  .cell .v small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px;}
+  .cell .bar{height:3px;border-radius:99px;margin-top:11px;}
+  .b-warm{background:var(--warm);}
+  .b-cool{background:var(--cool);}
+
+  .tl{margin-top:22px;padding-left:18px;border-left:2px solid var(--line);}
+  .tl .item{position:relative;padding:0 0 26px 18px;}
+  .tl .item::before{content:"";position:absolute;left:-25px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--warm);box-shadow:0 0 0 4px #fff;}
+  .tl .item.c::before{background:var(--cool);}
+  .tl .time{font-size:11px;letter-spacing:1px;color:var(--muted);}
+  .tl .ttl{font-size:16px;font-weight:600;margin-top:5px;}
+  .tl .desc{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.8;}
+
+  .grp{margin-top:22px;}
+  .grp .gt{font-size:11px;letter-spacing:2px;color:var(--muted);margin-bottom:10px;}
+  .chips{display:flex;flex-wrap:wrap;gap:9px;}
+  .chip{font-size:13px;padding:8px 13px;border-radius:99px;background:#fff;color:#5b5e63;border:1px solid var(--line);}
+  .chip.on{background:var(--warm-2);color:var(--warm);border-color:transparent;font-weight:500;}
+
+  .tab{display:flex;justify-content:space-between;padding:14px 28px 22px;background:var(--card);border-top:1px solid var(--line);}
+  .tab b{font-size:12px;font-weight:500;letter-spacing:1px;color:#ADB0B5;cursor:pointer;padding:6px 12px;border-radius:99px;transition:.15s;}
+  .tab b.on{background:var(--warm);color:#fff;}
+  .tab b:hover{color:var(--warm);}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div>
+    <h1>晨<span>昏</span><em>·</em></h1>
+    <p>用色温编码语义：暖粉是白天的活动与情绪，冷蓝是夜间的静息与恢复。一屏之内同时看见两半，颜色本身在说话。</p>
+  </div>
+  <div>
+    <div class="tempbar"></div>
+    <div class="legend"><span>夜间 · 静息</span><span>白天 · 活动</span></div>
+  </div>
+</div>
+
+<div class="lay">
+
+  <!-- 01 总览 -->
+  <div class="slot hero">
+    <div class="cap">01 · 总览</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:26</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr on" data-s="home">
+          <h2>今天</h2>
+          <div class="sub">已连接手表与戒指 · 3 分钟前更新</div>
+          <div class="vp-body">
+            <div class="split">
+              <div class="pane warm">
+                <div class="lbl">白天 · 活动</div>
+                <div class="num">1,240<small>步</small></div>
+              </div>
+              <div class="pane cool">
+                <div class="lbl">夜间 · 静息</div>
+                <div class="num">7h12<small>睡眠</small></div>
+              </div>
+            </div>
+            <div class="grid">
+              <div class="cell"><div class="t">心跳</div><div class="v">72<small>次/分</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">血氧</div><div class="v">96<small>%</small></div><div class="bar b-cool"></div></div>
+            </div>
+          </div>
+          <div class="tab"><b class="on" data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+
+        <div class="scr" data-s="metrics">
+          <h2>指标</h2><div class="sub">28 项 · 12 项有数据</div>
+          <div class="vp-body">
+            <div class="grid">
+              <div class="cell"><div class="t">静息心率</div><div class="v">68<small>次/分</small></div><div class="bar b-cool"></div></div>
+              <div class="cell"><div class="t">心率变异性</div><div class="v">42<small>ms</small></div><div class="bar b-cool"></div></div>
+              <div class="cell"><div class="t">呼吸频率</div><div class="v">16<small>次/分</small></div><div class="bar b-cool"></div></div>
+              <div class="cell"><div class="t">体表温度</div><div class="v">36.5<small>℃</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">活动消耗</div><div class="v">186<small>kcal</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">手机使用</div><div class="v">1h42<small></small></div><div class="bar b-warm"></div></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b class="on" data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+
+        <div class="scr" data-s="timeline">
+          <h2>提醒</h2><div class="sub">最近 24 小时</div>
+          <div class="vp-body">
+            <div class="tl">
+              <div class="item"><div class="time">今天 06:40</div><div class="ttl">血氧 92%</div><div class="desc">持续 12 分钟，已自行回到 96%<br>建议今晚睡前复测一次</div></div>
+              <div class="item c"><div class="time">今天 02:10</div><div class="ttl">夜间血氧波动</div><div class="desc">与睡眠呼吸暂停相关，已记录不打扰</div></div>
+              <div class="item c"><div class="time">昨天 22:30</div><div class="ttl">数据短暂中断 40 分钟</div><div class="desc">设备重新连接，属正常</div></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b class="on" data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+
+        <div class="scr" data-s="setting">
+          <h2>设置</h2><div class="sub">勾选会改变预警的松紧</div>
+          <div class="vp-body">
+            <div class="grp"><div class="gt">长期用药</div>
+              <div class="chips"><span class="chip on">降压药</span><span class="chip">β受体阻滞剂</span><span class="chip">抗凝药</span></div>
+            </div>
+            <div class="grp"><div class="gt">基础病</div>
+              <div class="chips"><span class="chip on">高血压</span><span class="chip">房颤</span><span class="chip on">骨关节炎</span><span class="chip">糖尿病</span></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b class="on" data-go="setting">设置</b></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+  <!-- 02 指标 -->
+  <div class="slot down">
+    <div class="cap">02 · 指标</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:27</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr" data-s="home">
+          <h2>今天</h2><div class="sub">已连接手表与戒指 · 3 分钟前更新</div>
+          <div class="vp-body">
+            <div class="split">
+              <div class="pane warm"><div class="lbl">白天 · 活动</div><div class="num">1,240<small>步</small></div></div>
+              <div class="pane cool"><div class="lbl">夜间 · 静息</div><div class="num">7h12<small>睡眠</small></div></div>
+            </div>
+            <div class="grid">
+              <div class="cell"><div class="t">心跳</div><div class="v">72<small>次/分</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">血氧</div><div class="v">96<small>%</small></div><div class="bar b-cool"></div></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr on" data-s="metrics">
+          <h2>指标</h2><div class="sub">28 项 · 12 项有数据</div>
+          <div class="vp-body">
+            <div class="grid">
+              <div class="cell"><div class="t">静息心率</div><div class="v">68<small>次/分</small></div><div class="bar b-cool"></div></div>
+              <div class="cell"><div class="t">心率变异性</div><div class="v">42<small>ms</small></div><div class="bar b-cool"></div></div>
+              <div class="cell"><div class="t">呼吸频率</div><div class="v">16<small>次/分</small></div><div class="bar b-cool"></div></div>
+              <div class="cell"><div class="t">体表温度</div><div class="v">36.5<small>℃</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">活动消耗</div><div class="v">186<small>kcal</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">手机使用</div><div class="v">1h42<small></small></div><div class="bar b-warm"></div></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b class="on" data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr" data-s="timeline">
+          <h2>提醒</h2><div class="sub">最近 24 小时</div>
+          <div class="vp-body"><div class="tl">
+            <div class="item"><div class="time">今天 06:40</div><div class="ttl">血氧 92%</div><div class="desc">持续 12 分钟，已回到 96%</div></div>
+            <div class="item c"><div class="time">今天 02:10</div><div class="ttl">夜间血氧波动</div><div class="desc">已记录，未打扰</div></div>
+          </div></div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b class="on" data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr" data-s="setting">
+          <h2>设置</h2><div class="sub">勾选会改变预警的松紧</div>
+          <div class="vp-body">
+            <div class="grp"><div class="gt">基础病</div>
+              <div class="chips"><span class="chip on">高血压</span><span class="chip">房颤</span><span class="chip on">骨关节炎</span></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b class="on" data-go="setting">设置</b></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+  <!-- 03 提醒 -->
+  <div class="slot">
+    <div class="cap">03 · 提醒</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:28</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr" data-s="home">
+          <h2>今天</h2><div class="sub">已连接手表与戒指 · 3 分钟前更新</div>
+          <div class="vp-body">
+            <div class="split">
+              <div class="pane warm"><div class="lbl">白天 · 活动</div><div class="num">1,240<small>步</small></div></div>
+              <div class="pane cool"><div class="lbl">夜间 · 静息</div><div class="num">7h12<small>睡眠</small></div></div>
+            </div>
+            <div class="grid">
+              <div class="cell"><div class="t">心跳</div><div class="v">72<small>次/分</small></div><div class="bar b-warm"></div></div>
+              <div class="cell"><div class="t">血氧</div><div class="v">96<small>%</small></div><div class="bar b-cool"></div></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr" data-s="metrics">
+          <h2>指标</h2><div class="sub">28 项 · 12 项有数据</div>
+          <div class="vp-body"><div class="grid">
+            <div class="cell"><div class="t">静息心率</div><div class="v">68<small>次/分</small></div><div class="bar b-cool"></div></div>
+            <div class="cell"><div class="t">血氧</div><div class="v">96<small>%</small></div><div class="bar b-cool"></div></div>
+          </div></div>
+          <div class="tab"><b data-go="home">总览</b><b class="on" data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr on" data-s="timeline">
+          <h2>提醒</h2><div class="sub">最近 24 小时</div>
+          <div class="vp-body"><div class="tl">
+            <div class="item"><div class="time">今天 06:40</div><div class="ttl">血氧 92%</div><div class="desc">持续 12 分钟，已自行回到 96%<br>建议今晚睡前复测一次</div></div>
+            <div class="item c"><div class="time">今天 02:10</div><div class="ttl">夜间血氧波动</div><div class="desc">与睡眠呼吸暂停相关，已记录不打扰</div></div>
+            <div class="item c"><div class="time">昨天 22:30</div><div class="ttl">数据短暂中断 40 分钟</div><div class="desc">设备重新连接，属正常</div></div>
+          </div></div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b class="on" data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr" data-s="setting">
+          <h2>设置</h2><div class="sub">勾选会改变预警的松紧</div>
+          <div class="vp-body"><div class="grp"><div class="gt">基础病</div>
+            <div class="chips"><span class="chip on">高血压</span><span class="chip">房颤</span></div>
+          </div></div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b class="on" data-go="setting">设置</b></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+  <!-- 04 设置 -->
+  <div class="slot down">
+    <div class="cap">04 · 设置</div>
+    <div class="phone"><div class="wrap">
+      <div class="sbar"><span>8:29</span><span>⌁ ▮</span></div><div class="punch"></div>
+      <div class="vp">
+        <div class="scr" data-s="home">
+          <h2>今天</h2><div class="sub">已连接手表与戒指</div>
+          <div class="vp-body">
+            <div class="split">
+              <div class="pane warm"><div class="lbl">白天 · 活动</div><div class="num">1,240<small>步</small></div></div>
+              <div class="pane cool"><div class="lbl">夜间 · 静息</div><div class="num">7h12<small>睡眠</small></div></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr" data-s="metrics">
+          <h2>指标</h2><div class="sub">28 项 · 12 项有数据</div>
+          <div class="vp-body"><div class="grid">
+            <div class="cell"><div class="t">静息心率</div><div class="v">68<small>次/分</small></div><div class="bar b-cool"></div></div>
+            <div class="cell"><div class="t">血氧</div><div class="v">96<small>%</small></div><div class="bar b-cool"></div></div>
+          </div></div>
+          <div class="tab"><b data-go="home">总览</b><b class="on" data-go="metrics">指标</b><b data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr" data-s="timeline">
+          <h2>提醒</h2><div class="sub">最近 24 小时</div>
+          <div class="vp-body"><div class="tl">
+            <div class="item"><div class="time">今天 06:40</div><div class="ttl">血氧 92%</div><div class="desc">持续 12 分钟，已回到 96%</div></div>
+          </div></div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b class="on" data-go="timeline">提醒</b><b data-go="setting">设置</b></div>
+        </div>
+        <div class="scr on" data-s="setting">
+          <h2>设置</h2><div class="sub">勾选会改变预警的松紧</div>
+          <div class="vp-body">
+            <div class="grp"><div class="gt">长期用药</div>
+              <div class="chips"><span class="chip on">降压药</span><span class="chip">β受体阻滞剂</span><span class="chip">抗凝药</span></div>
+            </div>
+            <div class="grp"><div class="gt">基础病</div>
+              <div class="chips"><span class="chip on">高血压</span><span class="chip">房颤</span><span class="chip on">骨关节炎</span><span class="chip">糖尿病</span></div>
+            </div>
+          </div>
+          <div class="tab"><b data-go="home">总览</b><b data-go="metrics">指标</b><b data-go="timeline">提醒</b><b class="on" data-go="setting">设置</b></div>
+        </div>
+      </div>
+      <div class="nbar"><i></i></div>
+    </div></div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var map = {'总览':'home','指标':'metrics','提醒':'timeline','设置':'setting'};
+  document.querySelectorAll('.slot').forEach(function(slot){
+    var capEl = slot.querySelector('.cap');
+    var phone = slot.querySelector('.phone');
+    if(!capEl || !phone) return;
+    var cap = capEl.textContent, key = null;
+    Object.keys(map).forEach(function(k){ if(cap.indexOf(k) >= 0) key = map[k]; });
+    if(!key) return;
+    phone.querySelectorAll('.scr').forEach(function(s){
+      s.classList.toggle('on', s.getAttribute('data-s') === key);
+    });
+    phone.querySelectorAll('.tab b').forEach(function(t){
+      t.classList.toggle('on', t.getAttribute('data-go') === key);
+    });
+  });
+})();
+document.querySelectorAll('.phone').forEach(function(p){
+  p.querySelectorAll('[data-go]').forEach(function(t){
+    t.addEventListener('click', function(){
+      var g = t.getAttribute('data-go');
+      p.querySelectorAll('.tab b').forEach(function(x){x.classList.remove('on')});
+      t.classList.add('on');
+      p.querySelectorAll('.scr').forEach(function(s){
+        s.classList.toggle('on', s.getAttribute('data-s') === g);
+      });
+    });
+  });
+});
+</script>
+</body>
+</html>
