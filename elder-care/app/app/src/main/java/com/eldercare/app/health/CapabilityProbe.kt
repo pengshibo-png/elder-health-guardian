@@ -2,6 +2,7 @@ package com.eldercare.app.health
 
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.BloodGlucoseRecord
 import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
@@ -29,16 +30,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.reflect.KClass
 
 /**
- * 能力探测（对应需求 2）。
- *
- * 核心思路：**不假设用户买了什么设备**。
- * App 启动时对每个可能的指标走一遍：有权限吗 → 能读到吗 → 读到的条数。
- * 三种结果区分开，因为处理方式完全不同：
- *   PERMISSION_MISSING  → 引导用户去授权
- *   SUPPORTED_NO_DATA   → 设备不支持，或用户没戴（看数据新鲜度区分）
- *   DATA_AVAILABLE      → 这个指标就是可用数据列
- *
- * 探测结果落库，前端据此动态生成指标列——所以"手表和戒指能测什么"不需要用户填。
+ * 能力探测：不假设用户买了什么设备，运行时逐项探测权限与数据可用性。
  */
 data class Capability(
     val metricId: String,
@@ -48,21 +40,18 @@ data class Capability(
     val latestTs: Instant? = null
 ) {
     enum class State {
-        /** 读到数据，指标列可展示 */
         DATA_AVAILABLE,
-        /** 有权限但没数据：设备不支持，或未佩戴 */
         SUPPORTED_NO_DATA,
-        /** 没授权，无法判断设备是否支持 */
         PERMISSION_MISSING,
-        /** 读取报错，判定为不支持 */
         UNSUPPORTED
     }
 }
 
 object CapabilityProbe {
 
-    /** 需要向系统申请的权限集合，必须与 AndroidManifest 一致 */
+    /** 需要向系统申请的权限集合（含 Android 15+ 后台同步权限），必须与 AndroidManifest 一致 */
     val requiredPermissions: Set<String> = setOf(
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND,
         HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
         HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
@@ -75,6 +64,7 @@ object CapabilityProbe {
         HealthPermission.getReadPermission(DistanceRecord::class),
         HealthPermission.getReadPermission(FloorsClimbedRecord::class),
         HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
@@ -155,6 +145,9 @@ object CapabilityProbe {
         check("total_calories", HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class)) {
             read(TotalCaloriesBurnedRecord::class).size
         }
+        check("active_calories", HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)) {
+            read(ActiveCaloriesBurnedRecord::class).size
+        }
         check("exercise_session", HealthPermission.getReadPermission(ExerciseSessionRecord::class)) {
             read(ExerciseSessionRecord::class).size
         }
@@ -177,7 +170,6 @@ object CapabilityProbe {
         return out
     }
 
-    /** 给前端用：本轮探测到底能显示几列 */
     fun availableCount(caps: List<Capability>): Int =
         caps.count { it.state == Capability.State.DATA_AVAILABLE }
 }

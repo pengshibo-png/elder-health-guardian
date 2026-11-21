@@ -260,6 +260,22 @@ object MetricCatalog {
             note = "0–5点使用时长；连续3天超标才提醒，避免偶尔失眠误报"
         ),
         MetricDef(
+            id = "storage_used_pct", label = "存储空间占用", unit = "%", group = MetricGroup.SYSTEM,
+            sampling = Sampling.DAILY, reliability = Reliability.HIGH, hcRecord = "",
+            warnHigh = 90.0,
+            note = "机身内部存储占用超过 90%（剩余不足 10%）时提醒家属帮老人清理缓存"
+        ),
+        MetricDef(
+            id = "storage_free_gb", label = "剩余存储空间", unit = "GB", group = MetricGroup.SYSTEM,
+            sampling = Sampling.DAILY, reliability = Reliability.HIGH, hcRecord = "",
+            note = "机身剩余可用存储空间，过低会导致微信和系统异常"
+        ),
+        MetricDef(
+            id = "ram_used_pct", label = "运行内存占用", unit = "%", group = MetricGroup.SYSTEM,
+            sampling = Sampling.CONTINUOUS, reliability = Reliability.HIGH, hcRecord = "",
+            note = "手机当前运行内存（RAM）使用比例"
+        ),
+        MetricDef(
             id = "battery_level", label = "设备电量", unit = "%", group = MetricGroup.SYSTEM,
             sampling = Sampling.CONTINUOUS, reliability = Reliability.HIGH, hcRecord = "",
             warnLow = 20.0, criticalLow = 10.0,

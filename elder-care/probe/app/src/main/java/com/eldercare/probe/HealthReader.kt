@@ -38,6 +38,7 @@ object HealthReader {
      * 多加一项而清单没声明，申请权限时会直接抛异常。
      */
     val READ_PERMISSIONS: Set<String> = setOf(
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND,
         HealthPermission.getReadPermission(StepsRecord::class),
         HealthPermission.getReadPermission(DistanceRecord::class),
         HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),

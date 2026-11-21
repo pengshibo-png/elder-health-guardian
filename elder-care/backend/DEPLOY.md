@@ -29,7 +29,7 @@ backend/dist/api.zip
 
 | Key | Value | 必须 |
 |---|---|---|
-| `INGEST_TOKEN` | `ec_aefd08d23fa84e6eac921e801dc66c7a` | 是 |
+| `INGEST_TOKEN` | `<自定义随机密钥，如 ec_xxxxxxxx>` | 是 |
 | `DEFAULT_SUBJECT_ID` | `grandma` | 是 |
 | `DEEPSEEK_API_KEY` | 你的 DeepSeek key | 用 `/analyze` 才要 |
 | `DEEPSEEK_MODEL` | `deepseek-chat` | 可选 |
@@ -63,23 +63,23 @@ https://forthcoming-limpet-d5cfx1b0b4c34-1257xxxxxx.ap-shanghai.app.tcloudbase.c
 # 建集合 + 档案
 curl -X POST "https://<地址>/setup" \
   -H "Content-Type: application/json" \
-  -H "x-token: ec_aefd08d23fa84e6eac921e801dc66c7a" \
+  -H "x-token: <你的INGEST_TOKEN>" \
   -d "{\"subjectId\":\"grandma\",\"name\":\"奶奶\",\"birthYear\":1957,\"conditions\":[\"hypertension\"]}"
 
 # 灌演示数据（血氧 92% 会触发一条 L2）
 curl -X POST "https://<地址>/demo" \
   -H "Content-Type: application/json" \
-  -H "x-token: ec_aefd08d23fa84e6eac921e801dc66c7a" \
+  -H "x-token: <你的INGEST_TOKEN>" \
   -d "{\"subjectId\":\"grandma\"}"
 
 # 拉数据
 curl "https://<地址>/query?subjectId=grandma" \
-  -H "x-token: ec_aefd08d23fa84e6eac921e801dc66c7a"
+  -H "x-token: <你的INGEST_TOKEN>"
 
 # AI 周报
 curl -X POST "https://<地址>/analyze" \
   -H "Content-Type: application/json" \
-  -H "x-token: ec_aefd08d23fa84e6eac921e801dc66c7a" \
+  -H "x-token: <你的INGEST_TOKEN>" \
   -d "{\"subjectId\":\"grandma\",\"period\":\"week\"}"
 ```
 
@@ -106,11 +106,12 @@ curl -X POST "https://<地址>/analyze" \
 
 ```
 POST /setup     建集合 + 写档案
-POST /ingest    上报样本，写完立刻跑规则判定
-GET  /query     拉样本 + 告警 + 档案
+POST /profile   双端（家属端/采集端）同步健康档案
+POST /ingest    上报样本 + 手机各软件时长/解锁/存储内存快照，写完跑规则判定
+GET  /query     拉样本 + 告警 + 档案 + 手机设备快照 + 最近一次AI小结
 POST /analyze   AI 小结；body.period=day|week，body.force=true 可强制重生成
 POST /alert/ack 确认/忽略告警
-POST /demo      灌演示数据
+POST /demo      灌演示数据（含分软件使用时长与存储演示快照）
 ```
 
 ## 还没做的

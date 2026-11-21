@@ -31,9 +31,13 @@ const SYSTEM_PROMPT = `你是一名健康数据观察者，不是医生。
 }`
 
 /** 把规则层结果整理成模型可读的摘要（这层不花 token，纯代码） */
-function buildInput(profile, samples, alerts, period) {
+function buildInput(profile, samples, alerts, period, device = null) {
   const name = (profile && profile.name) || '家人'
-  const conditions = (profile && profile.conditions) || []
+  const conditions = [
+    ...((profile && profile.conditions) || []),
+    ...((profile && profile.customConditions) || []),
+    ...((profile && profile.customMeds) || [])
+  ].filter(Boolean)
 
   const lines = []
   lines.push(`被看护者：${name}，${profile && profile.birthYear ? new Date().getFullYear() - profile.birthYear + ' 岁' : '年龄未知'}`)
@@ -57,6 +61,19 @@ function buildInput(profile, samples, alerts, period) {
     }
   }
   lines.push('')
+
+  // 手机使用与存储快照（如有）
+  if (device && (device.appUsage || device.memory)) {
+    lines.push('【手机使用与存储】')
+    if (device.appUsage && Array.isArray(device.appUsage.apps) && device.appUsage.apps.length > 0) {
+      const topApps = device.appUsage.apps.slice(0, 5).map(a => `${a.name || a.pkg} ${Math.round(a.minutes)}分钟`).join('、')
+      lines.push(`- 今日常用软件：${topApps}`)
+    }
+    if (device.memory && typeof device.memory.storageUsedPct === 'number') {
+      lines.push(`- 存储空间已用 ${device.memory.storageUsedPct.toFixed(0)}%（剩余 ${(device.memory.storageFreeGb || 0).toFixed(1)} GB）`)
+    }
+    lines.push('')
+  }
 
   // 规则层已判定的事件
   lines.push('【规则引擎判定的事件】')
@@ -112,7 +129,7 @@ async function callDeepSeek(summaryText) {
     suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 3).map(String) : [],
     seeDoctor: parsed.seeDoctor === true,
     model: MODEL,
-    generatedAt: new Date().toISOString()
+    generatedAt: new Date(Date.now()).toISOString()
   }
 }
 

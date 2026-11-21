@@ -8,7 +8,9 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -16,44 +18,63 @@ import com.eldercare.app.data.ProfileStore
 import com.eldercare.app.health.HealthDataReader
 import com.eldercare.app.health.Sample
 import com.eldercare.app.remote.ApiClient
+import com.eldercare.app.usage.SystemStatsCollector
 import com.eldercare.app.usage.UsageStatsCollector
 import org.json.JSONObject
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /**
- * 每 15 分钟采集并上报。v2 修复：
- * 1. 手机使用统计独立于 Health Connect —— 没手表/没装HC也能上报行为数据（零硬件兜底）。
- * 2. 携带采集手机电量 → 云端 L0 低电量提醒。
- * 3. token 错误(401/403)不再无限重试（旧版任何失败都 retry，错 token 会白烧电）。
- * 4. 最新数值缓存进 ProfileStore → 老人端首页显示真实数据而非写死的 72/96/1240。
+ * 每 15 分钟（及手动/事件触发立即执行）采集并上报。v2.1 修复：
+ * 1. 先采集并更新本地老人端缓存，再判断云端是否已配置 —— 未配网也能在老人本机看到真实手表数据。
+ * 2. 新增机身存储(ROM)、运行内存(RAM)及分软件使用时长排行采集。
+ * 3. 即使手表未戴、样本为空，只要配置了云端也照常上报设备电量与心跳，确保低电量与断连告警可靠触发。
+ * 4. 严格校验 SDK_AVAILABLE，避免未安装 Health Connect 时抛异常。
  */
 class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
         val store = ProfileStore(applicationContext)
-        val base = store.apiBaseUrl
-        val token = store.apiToken
-
-        if (!ApiClient.configured(base, token)) return Result.success()
-
         val samples = mutableListOf<Sample>()
 
-        // 1) 零硬件数据源：使用统计（无权限时返回空，不报错）
-        samples += UsageStatsCollector(applicationContext).collect()
+        // 1) 免权限系统状态：机身存储空间 + 运行内存（RAM）
+        val (sysSamples, memorySnap) = SystemStatsCollector(applicationContext).collect()
+        samples += sysSamples
 
-        // 2) Health Connect（不可用/没权限就跳过，不影响使用统计上报）
+        // 2) 零硬件行为数据源：今日分软件时长、总亮屏时长、解锁次数、深夜时长
+        val (usageSamples, usageSnap) = UsageStatsCollector(applicationContext).collectFull(store)
+        samples += usageSamples
+
+        // 3) Health Connect 穿戴设备指标
+        var hcSamples: List<Sample> = emptyList()
         val status = HealthConnectClient.getSdkStatus(applicationContext)
-        if (status != HealthConnectClient.SDK_UNAVAILABLE) {
+        if (status == HealthConnectClient.SDK_AVAILABLE) {
             try {
                 val client = HealthConnectClient.getOrCreate(applicationContext)
-                samples += HealthDataReader.readSamples(client)
-            } catch (e: Throwable) {
-                // 权限被收回等：跳过 HC，继续上报其余数据
+                hcSamples = HealthDataReader.readSamples(client)
+                samples += hcSamples
+            } catch (_: Throwable) {
+                // 后台权限未给或被系统收回：跳过 HC，不影响手机使用与存储上报
             }
         }
 
-        // 3) 采集手机电量
+        // 先刷新本机缓存，老人端首页立刻能读到真实数据（哪怕尚未配云端）
+        if (samples.isNotEmpty()) {
+            cacheLatestValues(store, samples)
+        }
+
+        val base = store.apiBaseUrl
+        val token = store.apiToken
+        if (!ApiClient.configured(base, token)) {
+            store.lastSyncNote = if (hcSamples.isNotEmpty() || usageSnap != null) {
+                "本地已读取 ${samples.size} 项（尚未配置云端接口地址）"
+            } else {
+                "尚未配置云端接口地址"
+            }
+            return Result.success()
+        }
+
+        // 4) 采集手机电量
         val battery = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val batteryPct = battery?.let {
             val level = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -65,13 +86,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
             st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
         }
 
-        if (samples.isEmpty()) {
-            store.lastSyncAt = System.currentTimeMillis()
-            store.lastSyncNote = "暂无数据（手表未佩戴 / 使用统计未授权）"
-            return Result.success()
-        }
-
-        cacheLatestValues(store, samples)
+        val hcLatestTs = hcSamples.maxOfOrNull { it.ts }
 
         val uploaded = ApiClient.upload(
             baseUrl = base,
@@ -81,19 +96,29 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
             name = store.subjectName,
             birthYear = store.birthYear,
             conditions = store.conditions,
+            customConditions = store.customConditions,
+            customMeds = store.customMeds,
+            homeMetrics = store.homeMetrics,
+            familyPhone = store.familyPhone,
+            profileUpdatedAt = store.profileUpdatedAt,
             batteryPct = batteryPct,
-            charging = charging
+            charging = charging,
+            hcLatestTs = hcLatestTs,
+            memory = memorySnap,
+            appUsage = usageSnap
         )
         return uploaded.fold(
             onSuccess = { saved ->
                 store.lastSyncAt = System.currentTimeMillis()
-                store.lastSyncNote = "成功 · 新增 $saved 条 / 读取 ${samples.size} 项"
+                val appCount = usageSnap?.apps?.size ?: 0
+                store.lastSyncNote = "成功 · 新增 $saved 条 / 样本 ${samples.size} 项" +
+                    if (appCount > 0) " / 应用 $appCount 个" else ""
                 Result.success()
             },
             onFailure = { e ->
                 if (e is ApiClient.ApiException && (e.httpCode == 401 || e.httpCode == 403)) {
                     store.lastSyncNote = "鉴权失败(HTTP ${e.httpCode})：请在档案页核对 token"
-                    Result.success() // 配置错误重试也没用，停止重试
+                    Result.success()
                 } else {
                     store.lastSyncNote = "上报失败，将自动重试：${e.message}"
                     Result.retry()
@@ -107,34 +132,40 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
         try {
             val root = if (store.lastValuesJson.isBlank()) JSONObject() else JSONObject(store.lastValuesJson)
             for (s in samples) {
-                val tsMs = try { Instant.parse(s.ts).toEpochMilli() } catch (e: Throwable) { continue }
+                val tsMs = try { Instant.parse(s.ts).toEpochMilli() } catch (_: Throwable) { continue }
                 val prev = root.optJSONObject(s.metric)
                 if (prev == null || tsMs >= prev.optLong("ts", 0L)) {
                     root.put(s.metric, JSONObject().put("v", s.value).put("ts", tsMs))
                 }
             }
             store.lastValuesJson = root.toString()
-        } catch (e: Throwable) {
-            // 缓存失败不影响上报
+        } catch (_: Throwable) {
         }
     }
 }
 
 object SyncScheduler {
 
+    /** 注册 15 分钟周期同步（无需强制联网约束，以便无网时也能刷新老人本机手表缓存） */
     fun schedule(context: Context) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
         val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(constraints)
+            .setConstraints(Constraints.NONE)
             .build()
 
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             "eldercare_sync",
             ExistingPeriodicWorkPolicy.KEEP,
             request
+        )
+    }
+
+    /** 授权完成、保存配置或点击"立即同步"时立刻跑一次，无需干等 15 分钟 */
+    fun triggerOnce(context: Context) {
+        val req = OneTimeWorkRequestBuilder<SyncWorker>().build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            "eldercare_sync_immediate",
+            ExistingWorkPolicy.REPLACE,
+            req
         )
     }
 }

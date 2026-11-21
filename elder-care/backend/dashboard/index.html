@@ -46,10 +46,14 @@
     background:var(--pink);color:#fff;border:none;border-radius:2px;cursor:pointer;font-family:inherit;
   }
   .btn.ghost{background:transparent;color:var(--pink);border:1px solid var(--pink-soft);margin-left:10px;}
+  .btn-sm{
+    background:transparent;border:none;color:var(--pink);font-size:13px;cursor:pointer;padding:2px 0;margin-right:16px;font-family:inherit;
+  }
+  .btn-sm.muted{color:var(--muted);}
 
   /* overview */
   .overview{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;border-top:1px solid var(--line);}
-  .ov{padding:30px 0 30px 0;border-right:1px solid var(--line);padding-right:24px;}
+  .ov{padding:30px 24px 30px 0;border-right:1px solid var(--line);}
   .ov:last-child{border-right:none;padding-left:24px;}
   .ov:not(:first-child){padding-left:24px;}
   .ov .k{font-size:13px;letter-spacing:2px;color:var(--muted);}
@@ -62,6 +66,25 @@
   .sec-head{display:flex;justify-content:space-between;align-items:baseline;}
   .sec-head h2{font-size:15px;font-weight:500;letter-spacing:3px;color:var(--muted);}
   .sec-head span{font-size:13px;color:var(--muted);}
+  .sec-head .act{color:var(--pink);cursor:pointer;margin-left:14px;}
+
+  /* phone & memory grid */
+  .phone-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:48px;margin-top:22px;padding-top:22px;border-top:1px solid var(--line);}
+  .stat-pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-bottom:22px;border-bottom:1px solid var(--line);}
+  .stat-box .k{font-size:12px;letter-spacing:2px;color:var(--muted);}
+  .stat-box .v{font-size:32px;font-weight:300;color:var(--cool);margin-top:10px;}
+  .stat-box .v small{font-size:13px;color:var(--muted);margin-left:5px;}
+  .mem-block{margin-top:20px;}
+  .mem-row{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px;}
+  .mem-bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;}
+  .mem-fill{height:100%;background:var(--cool);border-radius:3px;}
+  .mem-fill.warn{background:var(--amber);}
+  .mem-sub{font-size:12px;color:var(--muted);margin-top:6px;}
+  .app-row{padding:11px 0;border-bottom:1px solid var(--line);}
+  .app-top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;}
+  .app-dur{color:var(--cool);font-size:15px;}
+  .app-bar{height:3px;background:var(--line);margin-top:8px;border-radius:2px;overflow:hidden;}
+  .app-bar i{display:block;height:100%;background:var(--pink);}
 
   /* alerts */
   .alert{display:flex;margin-top:18px;background:var(--pink-wash);}
@@ -69,6 +92,7 @@
   .alert .body{padding:20px 24px;flex:1;}
   .alert .h{font-size:17px;color:var(--pink);letter-spacing:1px;}
   .alert .m{font-size:14px;color:var(--muted);margin-top:7px;line-height:1.9;}
+  .alert .ops{margin-top:10px;}
   .alert.L1{background:var(--amber-wash);}
   .alert.L1 .bar{background:var(--amber);}
   .alert.L1 .h{color:var(--amber);}
@@ -95,6 +119,13 @@
   .badge{font-size:12px;letter-spacing:1px;padding:3px 9px;border-radius:100px;border:1px solid var(--line);color:var(--muted);}
   .badge.ok{background:var(--pink-soft);border-color:transparent;color:var(--pink);}
   .empty{font-size:14px;color:var(--muted);padding:18px 0;}
+
+  @media(max-width:900px){
+    body{padding:28px 20px 64px;}
+    .overview{grid-template-columns:1fr 1fr;}
+    .phone-grid{grid-template-columns:1fr;}
+    .fields{grid-template-columns:1fr;}
+  }
 </style>
 </head>
 <body>
@@ -102,7 +133,7 @@
 
   <div class="top">
     <div>
-      <div class="kicker">数据后台 · SUBJECT GRANDMA</div>
+      <div class="kicker">数据后台 · ELDER CARE</div>
       <h1 class="serif" id="title">奶奶的健康数据</h1>
     </div>
     <div class="toolbar">
@@ -138,12 +169,23 @@
   <div class="overview" id="overview"></div>
 
   <section>
-    <div class="sec-head"><h2>告警</h2><span id="alertCount"></span></div>
+    <div class="sec-head"><h2>手机使用与系统存储</h2><span id="phoneMeta">—</span></div>
+    <div class="phone-grid" id="phoneSection"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>待处理告警</h2><span id="alertCount"></span></div>
     <div id="alerts"></div>
   </section>
 
   <section>
-    <div class="sec-head"><h2>AI 小结</h2><span id="aiAt">—</span></div>
+    <div class="sec-head">
+      <h2>AI 小结</h2>
+      <div>
+        <span id="aiAt">—</span>
+        <a class="act" id="genAi">生成/更新小结</a>
+      </div>
+    </div>
     <div id="ai"></div>
   </section>
 
@@ -163,7 +205,18 @@
 </div>
 
 <script>
-/* ---------- 指标字典（与 App 端 MetricCatalog 对齐） ---------- */
+/* ---------- HTML 转义，彻底消除 DOM XSS ---------- */
+function esc(v){
+  if(v === null || v === undefined) return '';
+  return String(v)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+/* ---------- 指标字典（与 App 端 MetricCatalog 完全对齐） ---------- */
 const CATALOG = [
   ['生命体征',[
     ['heart_rate','心率','次/分'],['resting_heart_rate','静息心率','次/分'],
@@ -184,11 +237,19 @@ const CATALOG = [
     ['weight','体重','kg'],['body_fat','体脂率','%'],['bone_mass','骨量','kg'],
     ['body_water','体水分','kg'],['vo2_max','最大摄氧量','ml/kg/min']
   ]],
-  ['系统',[
+  ['设备状态与手机行为',[
     ['phone_screen_minutes','手机使用时长','分钟'],['phone_unlock_count','解锁次数','次'],
+    ['phone_idle_hours','白天无解锁时长','小时'],['phone_night_minutes','深夜手机使用','分钟'],
+    ['storage_used_pct','存储空间占用','%'],['storage_free_gb','剩余存储空间','GB'],
+    ['ram_used_pct','运行内存占用','%'],
     ['data_freshness','数据新鲜度','小时'],['wear_status','佩戴状态','小时'],['battery_level','设备电量','%']
   ]]
 ];
+
+const PHONE_METRICS = new Set([
+  'phone_screen_minutes','phone_unlock_count','phone_idle_hours','phone_night_minutes',
+  'storage_used_pct','storage_free_gb','ram_used_pct','battery_level','data_freshness','wear_status'
+]);
 
 /* ---------- 演示数据（未配置接口时用） ---------- */
 const now = Date.now();
@@ -202,22 +263,45 @@ const DEMO = {
     {metric:'spo2',valueNum:92,ts:iso(400)},
     {metric:'respiratory_rate',valueNum:16,ts:iso(600)},
     {metric:'body_temperature',valueNum:36.5,ts:iso(120)},
-    {metric:'steps',valueNum:1240,ts:iso(30)},
+    {metric:'steps',valueNum:3240,ts:iso(30)},
     {metric:'sleep_duration',valueNum:7.2,ts:iso(400)},
     {metric:'weight',valueNum:58.4,ts:iso(1440)},
-    {metric:'phone_screen_minutes',valueNum:102,ts:iso(20)}
+    {metric:'phone_screen_minutes',valueNum:115,ts:iso(2),source:'usage_stats'},
+    {metric:'phone_unlock_count',valueNum:26,ts:iso(2),source:'usage_stats'},
+    {metric:'phone_idle_hours',valueNum:0.4,ts:iso(2),source:'usage_stats'},
+    {metric:'storage_used_pct',valueNum:67.5,ts:iso(2),source:'system_stats'},
+    {metric:'storage_free_gb',valueNum:41.6,ts:iso(2),source:'system_stats'},
+    {metric:'ram_used_pct',valueNum:61.3,ts:iso(2),source:'system_stats'}
   ],
+  device: {
+    brand:'Xiaomi', model:'Redmi Note 13', batteryPct:78, charging:false,
+    lastReportAt: iso(2),
+    memory:{
+      storageTotalGb:128.0, storageUsedGb:86.4, storageFreeGb:41.6, storageUsedPct:67.5,
+      ramTotalGb:8.0, ramUsedGb:4.9, ramAvailGb:3.1, ramUsedPct:61.3
+    },
+    appUsage:{
+      screenMinutes:115, unlockCount:26,
+      apps:[
+        {pkg:'com.tencent.mm', name:'微信', minutes:64},
+        {pkg:'com.ss.android.ugc.aweme', name:'抖音', minutes:28},
+        {pkg:'com.ss.android.article.news', name:'今日头条', minutes:14},
+        {pkg:'com.miui.gallery', name:'相册', minutes:5},
+        {pkg:'com.android.contacts', name:'电话', minutes:4}
+      ]
+    }
+  },
   alerts: [
-    {severity:'L2',label:'血氧',value:92,unit:'%',reason:'血氧偏低：92%',firedAt:iso(400)}
+    {_id:'demo_1',severity:'L2',label:'血氧',value:92,unit:'%',reason:'血氧90–94%区间，24小时内已出现3次',firedAt:iso(400),state:'open'}
   ],
   ai: {
     headline:'这周比上周安静。',
     paragraphs:[
-      '走路一共 8,640 步，比上周少了三成。',
-      '血氧在周三夜里掉到 92%，持续十二分钟后回到 96%。',
-      '睡眠平均 6 小时 40 分，比上周短了四十分钟。'
+      '走路日均 3,240 步，整体节律平稳。',
+      '血氧在夜里出现过 92%，随后回到 96%。',
+      '今天手机主要用了微信 64 分钟、抖音 28 分钟，存储剩余 41.6 GB。'
     ],
-    concerns:['血氧出现过一次夜间下降','活动量连续三天低于个人基线'],
+    concerns:['血氧出现过夜间偏低','留意夜间佩戴松紧'],
     suggestions:['今晚睡前再测一次血氧','白天陪她在家门口走十分钟'],
     seeDoctor:false,
     generatedAt: iso(120)
@@ -233,7 +317,20 @@ const $ = (id)=>document.getElementById(id);
 const fmtTime = (t)=>{
   if(!t) return '—';
   const d = new Date(t);
+  if(isNaN(d.getTime())) return String(t);
   return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+};
+const fmtMin = (m)=>{
+  if(m === null || m === undefined || isNaN(m)) return '—';
+  const n = Math.round(Number(m));
+  if(n < 60) return `${n} 分钟`;
+  const h = Math.floor(n / 60), r = n % 60;
+  return r > 0 ? `${h} 小时 ${r} 分` : `${h} 小时`;
+};
+const fmtNum = (v)=>{
+  if(v === null || v === undefined || isNaN(v)) return null;
+  const n = Number(v);
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 };
 
 function latestByMetric(samples){
@@ -253,65 +350,160 @@ function render(){
     : '<i class="dot off"></i>演示数据';
   $('updated').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
 
-  /* 概览 */
-  const pick = (id)=>latest[id] ? latest[id].valueNum : null;
-  const fresh = data.samples && data.samples.length
-    ? Math.round((Date.now() - new Date(data.samples[0].ts).getTime())/3600000*10)/10 : null;
+  /* 概览：穿戴新鲜度与手机统计分离 */
+  const pick = (id)=> latest[id] ? fmtNum(latest[id].valueNum) : null;
+  const wearableSamples = (data.samples || []).filter(s => !PHONE_METRICS.has(s.metric));
+  const newestSampleList = wearableSamples.length ? wearableSamples : (data.samples || []);
+  const maxTs = newestSampleList.reduce((acc, s) => {
+    const t = new Date(s.ts).getTime();
+    return isFinite(t) && t > acc ? t : acc;
+  }, 0);
+  const fresh = maxTs > 0 ? Math.max(0, Math.round((Date.now() - maxTs)/3600000*10)/10) : null;
 
   $('overview').innerHTML = [
-    ['心率', pick('heart_rate'), '次/分'],
-    ['血氧', pick('spo2'), '%'],
-    ['步数', pick('steps'), '步'],
-    ['数据新鲜度', fresh, '小时前']
-  ].map(([k,v,u])=>`
+    ['心率', pick('heart_rate'), '次/分', '最近一次同步值'],
+    ['血氧', pick('spo2'), '%', '最近一次同步值'],
+    ['步数', pick('steps'), '步', '今日累计'],
+    ['穿戴数据新鲜度', fresh !== null ? String(fresh) : null, '小时前', wearableSamples.length ? '距最近手环/手表数据' : '距最近一次上报']
+  ].map(([k,v,u,sub])=>`
     <div class="ov">
-      <div class="k">${k}</div>
-      <div class="v">${v===null||v===undefined ? '<span style="font-size:20px;color:#8C817C">暂无数据</span>' : v + '<small>'+u+'</small>'}</div>
-      <div class="s">${k==='数据新鲜度' ? '距最近一次上报' : '最近一次同步值'}</div>
+      <div class="k">${esc(k)}</div>
+      <div class="v">${v===null ? '<span style="font-size:20px;color:#8C817C">暂无数据</span>' : esc(v) + '<small>'+esc(u)+'</small>'}</div>
+      <div class="s">${esc(sub)}</div>
     </div>`).join('');
 
-  /* 告警 */
-  const alerts = data.alerts || [];
-  $('alertCount').textContent = alerts.length ? alerts.length + ' 条' : '本期无告警';
+  /* 手机使用与内存存储 */
+  const dev = data.device || {};
+  const usage = dev.appUsage || {};
+  const mem = dev.memory || {};
+  const screenMin = usage.screenMinutes !== undefined ? usage.screenMinutes : (latest.phone_screen_minutes ? latest.phone_screen_minutes.valueNum : null);
+  const unlockCnt = usage.unlockCount !== undefined ? usage.unlockCount : (latest.phone_unlock_count ? latest.phone_unlock_count.valueNum : null);
+  const apps = Array.isArray(usage.apps) ? usage.apps : [];
+  const maxAppMin = apps.length ? Math.max(...apps.map(a => Number(a.minutes) || 0), 1) : 1;
+
+  const devTitle = [dev.brand, dev.model].filter(Boolean).join(' ');
+  const batText = typeof dev.batteryPct === 'number' ? `电量 ${dev.batteryPct}%${dev.charging ? '（充电中）' : ''}` : '';
+  $('phoneMeta').textContent = [devTitle, batText, dev.lastReportAt ? '上报于 ' + fmtTime(dev.lastReportAt) : ''].filter(Boolean).join(' · ') || '暂无设备状态';
+
+  const stPct = typeof mem.storageUsedPct === 'number' ? mem.storageUsedPct : (latest.storage_used_pct ? latest.storage_used_pct.valueNum : null);
+  const ramPct = typeof mem.ramUsedPct === 'number' ? mem.ramUsedPct : (latest.ram_used_pct ? latest.ram_used_pct.valueNum : null);
+
+  $('phoneSection').innerHTML = `
+    <div>
+      <div class="stat-pair">
+        <div class="stat-box">
+          <div class="k">今日屏幕使用</div>
+          <div class="v">${screenMin !== null && screenMin !== undefined ? esc(Math.round(screenMin)) + '<small>分钟（' + esc(fmtMin(screenMin)) + '）</small>' : '<span style="font-size:18px;color:#8C817C">暂无数据</span>'}</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">今日解锁屏幕</div>
+          <div class="v">${unlockCnt !== null && unlockCnt !== undefined ? esc(Math.round(unlockCnt)) + '<small>次</small>' : '<span style="font-size:18px;color:#8C817C">暂无数据</span>'}</div>
+        </div>
+      </div>
+
+      <div class="mem-block">
+        <div class="mem-row">
+          <span>机身存储空间（ROM）</span>
+          <span style="color:${stPct >= 90 ? 'var(--amber)' : 'var(--cool)'}">${stPct !== null ? esc(stPct.toFixed(1)) + '%' : '暂无数据'}</span>
+        </div>
+        <div class="mem-bar"><div class="mem-fill ${stPct >= 90 ? 'warn' : ''}" style="width:${Math.min(100, Math.max(0, stPct || 0))}%"></div></div>
+        <div class="mem-sub">${typeof mem.storageTotalGb === 'number'
+          ? `已用 ${esc(mem.storageUsedGb.toFixed(1))} GB / 共 ${esc(mem.storageTotalGb.toFixed(1))} GB · 剩余可用 ${esc(mem.storageFreeGb.toFixed(1))} GB`
+          : '等待采集端上报机身存储容量'}</div>
+      </div>
+
+      <div class="mem-block">
+        <div class="mem-row">
+          <span>运行内存（RAM）</span>
+          <span style="color:var(--cool)">${ramPct !== null ? esc(ramPct.toFixed(1)) + '%' : '暂无数据'}</span>
+        </div>
+        <div class="mem-bar"><div class="mem-fill" style="width:${Math.min(100, Math.max(0, ramPct || 0))}%"></div></div>
+        <div class="mem-sub">${typeof mem.ramTotalGb === 'number'
+          ? `已用 ${esc(mem.ramUsedGb.toFixed(1))} GB / 共 ${esc(mem.ramTotalGb.toFixed(1))} GB · 可用 ${esc(mem.ramAvailGb.toFixed(1))} GB`
+          : '等待采集端上报运行内存'}</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="kicker" style="margin-bottom:10px">今日用了哪些软件（按时长排行）</div>
+      ${apps.length
+        ? apps.map(a => {
+            const m = Number(a.minutes) || 0;
+            const pct = Math.min(100, Math.max(2, Math.round(m / maxAppMin * 100)));
+            return `<div class="app-row">
+              <div class="app-top">
+                <span>${esc(a.name || a.pkg)}</span>
+                <span class="app-dur">${esc(fmtMin(m))}</span>
+              </div>
+              <div class="app-bar"><i style="width:${pct}%"></i></div>
+            </div>`;
+          }).join('')
+        : '<div class="empty">暂无分软件时长（请确认老人手机已开启「使用情况访问」权限）。</div>'}
+    </div>
+  `;
+
+  /* 告警：只展示未处理的活跃告警（open / deferred） */
+  const allAlerts = data.alerts || [];
+  const alerts = allAlerts.filter(a => !a.state || a.state === 'open' || a.state === 'deferred');
+  $('alertCount').textContent = alerts.length ? alerts.length + ' 条待处理' : '当前无未处理告警';
   $('alerts').innerHTML = alerts.length
     ? alerts.map(a=>`
       <div class="alert ${a.severity==='L1'?'L1':''}">
         <div class="bar"></div>
         <div class="body">
-          <div class="h">${a.label||a.metric} ${a.value}${a.unit||''}</div>
-          <div class="m">${a.reason} · ${fmtTime(a.firedAt)}</div>
+          <div class="h">[${esc(a.severity)}] ${esc(a.label||a.metric)} ${a.value !== null && a.value !== undefined ? esc(fmtNum(a.value)) + esc(a.unit||'') : ''}</div>
+          <div class="m">${esc(a.reason)} · ${esc(fmtTime(a.firedAt))}${a.deferred || a.state==='deferred' ? ' · 夜间静默汇总' : ''}</div>
+          ${live && a._id ? `<div class="ops">
+            <button class="btn-sm" data-ack="${esc(a._id)}" data-state="acked">知道了</button>
+            <button class="btn-sm muted" data-ack="${esc(a._id)}" data-state="ignored">忽略</button>
+          </div>` : ''}
         </div>
       </div>`).join('')
-    : '<div class="empty">这一期没有触发任何告警。</div>';
+    : '<div class="empty">当前没有待处理的告警。</div>';
+
+  document.querySelectorAll('[data-ack]').forEach(btn => {
+    btn.onclick = async () => {
+      const alertId = btn.getAttribute('data-ack');
+      const state = btn.getAttribute('data-state');
+      try {
+        await fetch(`${cfg.url.replace(/\/$/,'')}/alert/ack`, {
+          method:'POST',
+          headers:{'Content-Type':'application/json','x-token':cfg.token},
+          body: JSON.stringify({ alertId, state })
+        });
+        load();
+      } catch (_) {}
+    };
+  });
 
   /* AI */
   const ai = data.ai;
   if(ai){
     $('aiAt').textContent = '生成于 ' + fmtTime(ai.generatedAt);
     $('ai').innerHTML = `
-      <div class="ai-head serif">${ai.headline || ''}</div>
-      ${(ai.paragraphs||[]).map(p=>`<div class="ai-p">${p}</div>`).join('')}
-      ${(ai.concerns||[]).length ? `<div class="list">${ai.concerns.map(c=>`<div class="li"><i></i><span>${c}</span></div>`).join('')}</div>` : ''}
-      ${(ai.suggestions||[]).length ? `<div class="list">${ai.suggestions.map(c=>`<div class="li cool"><i></i><span>${c}</span></div>`).join('')}</div>` : ''}
+      <div class="ai-head serif">${esc(ai.headline || '')}</div>
+      ${(ai.paragraphs||[]).map(p=>`<div class="ai-p">${esc(p)}</div>`).join('')}
+      ${(ai.concerns||[]).length ? `<div class="list">${ai.concerns.map(c=>`<div class="li"><i></i><span>${esc(c)}</span></div>`).join('')}</div>` : ''}
+      ${(ai.suggestions||[]).length ? `<div class="list">${ai.suggestions.map(c=>`<div class="li cool"><i></i><span>${esc(c)}</span></div>`).join('')}</div>` : ''}
       <div class="foot-note">由 AI 根据本期数据生成，仅供参考，不构成医疗建议。</div>`;
   } else {
     $('aiAt').textContent = '未生成';
-    $('ai').innerHTML = '<div class="empty">还没有生成小结。调一次 POST /analyze 即可。</div>';
+    $('ai').innerHTML = '<div class="empty">还没有生成小结。点击右上「生成/更新小结」即可生成。</div>';
   }
 
   /* 指标表 */
   let filled = 0, total = 0;
   let rows = '';
   for(const [group, list] of CATALOG){
-    rows += `<tr class="grp-row"><td colspan="4">${group}</td></tr>`;
+    rows += `<tr class="grp-row"><td colspan="4">${esc(group)}</td></tr>`;
     for(const [id,label,unit] of list){
       total++;
       const s = latest[id];
-      if(s) filled++;
+      if(s && s.valueNum !== null && s.valueNum !== undefined) filled++;
       rows += `<tr>
-        <td>${label}</td>
-        <td class="num">${s ? s.valueNum + ' <span style="font-size:12px;color:#8C817C">'+unit+'</span>' : '—'}</td>
-        <td class="time">${s ? fmtTime(s.ts) : '—'}</td>
+        <td>${esc(label)}</td>
+        <td class="num">${s && s.valueNum !== null && s.valueNum !== undefined ? esc(fmtNum(s.valueNum)) + ' <span style="font-size:12px;color:#8C817C">'+esc(unit)+'</span>' : '—'}</td>
+        <td class="time">${s ? esc(fmtTime(s.ts)) : '—'}</td>
         <td><span class="badge ${s?'ok':''}">${s?'有数据':'暂无数据'}</span></td>
       </tr>`;
     }
@@ -320,15 +512,15 @@ function render(){
   $('metricCount').textContent = `共 ${total} 项，${filled} 项有数据`;
 
   /* 原始样本 */
-  const samples = (data.samples || []).slice(0,20);
+  const samples = (data.samples || []).slice(0,25);
   $('sampleCount').textContent = samples.length + ' 条';
   $('samples').innerHTML = samples.length
     ? `<tr><th>指标</th><th>数值</th><th>时间</th><th>来源</th></tr>` +
       samples.map(s=>`<tr>
-        <td>${s.metric}</td>
-        <td class="num">${s.valueNum}</td>
-        <td class="time">${fmtTime(s.ts)}</td>
-        <td class="time">${s.source || 'health_connect'}</td>
+        <td>${esc(s.metric)}</td>
+        <td class="num">${esc(fmtNum(s.valueNum) ?? '—')}</td>
+        <td class="time">${esc(fmtTime(s.ts))}</td>
+        <td class="time">${esc(s.source || 'health_connect')}</td>
       </tr>`).join('')
     : '<tr><td class="empty">还没有上报数据。</td></tr>';
 }
@@ -342,7 +534,7 @@ async function load(){
     return;
   }
   try{
-    const res = await fetch(`${cfg.url.replace(/\/$/,'')}/query?subjectId=${encodeURIComponent(cfg.subject||'grandma')}&limit=200`, {
+    const res = await fetch(`${cfg.url.replace(/\/$/,'')}/query?subjectId=${encodeURIComponent(cfg.subject||'grandma')}&limit=300`, {
       headers: { 'x-token': cfg.token }
     });
     const j = await res.json();
@@ -351,20 +543,10 @@ async function load(){
     data = {
       subject: j.subject || {},
       samples: (j.samples || []).map(s=>({metric:s.metric, valueNum:s.valueNum, ts:s.ts, source:s.source})),
+      device: j.device || {},
       alerts: j.alerts || [],
-      ai: null
+      ai: j.aiReport || null
     };
-    // 顺带取最近一次 AI 小结
-    try{
-      const a = await fetch(`${cfg.url.replace(/\/$/,'')}/analyze`, {
-        method:'POST',
-        headers:{'Content-Type':'application/json','x-token':cfg.token},
-        body: JSON.stringify({subjectId: cfg.subject||'grandma', period:'week'})
-      });
-      const aj = await a.json();
-      if(aj.ok && aj.report) data.ai = aj.report;
-    }catch(e){ /* AI 失败不影响主数据 */ }
-
     render();
   }catch(e){
     live = false;
@@ -374,6 +556,28 @@ async function load(){
     $('updated').textContent = String(e.message).slice(0,40);
   }
 }
+
+/* ---------- 手动触发 AI 小结 ---------- */
+$('genAi').onclick = async ()=>{
+  if(!live || !cfg.url || !cfg.token){
+    alert('请先在右上「设置」填写接口地址与密钥连接真实数据。');
+    return;
+  }
+  $('aiAt').textContent = '正在生成…';
+  try{
+    const a = await fetch(`${cfg.url.replace(/\/$/,'')}/analyze`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-token':cfg.token},
+      body: JSON.stringify({subjectId: cfg.subject||'grandma', period:'week', force:true})
+    });
+    const aj = await a.json();
+    if(!aj.ok) throw new Error(aj.error || 'analyze failed');
+    data.ai = aj.report;
+    render();
+  }catch(e){
+    $('aiAt').textContent = '生成失败：' + String(e.message).slice(0,40);
+  }
+};
 
 /* ---------- 交互 ---------- */
 $('cfgUrl').value = cfg.url || '';

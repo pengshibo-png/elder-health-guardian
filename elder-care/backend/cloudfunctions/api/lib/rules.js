@@ -1,19 +1,18 @@
 /**
- * 预警规则引擎 v2（纯函数，不碰数据库，方便单测）
+ * 预警规则引擎 v2.1（纯函数，不碰数据库，方便单测）
  *
  * 设计原则 —— 以 docs/METRICS.md 第四节为唯一规格来源：
  *   4.1 误报成本是平方级惩罚：第一约束是"不许乱报"，不是"不许漏报"。
- *   4.3.1 数据陈旧屏蔽：最新样本距现在 >2h 不参与 L1。
- *   4.3.2 冷却：同规则 4h 一次（在 index.js 落库层实现）。
- *   4.3.3 持续性：单点异常不告警。连续指标要求持续时长；点测指标要求 24h 内复测确认；
+ *   4.3.1 数据陈旧屏蔽：最新异常段距现在 >2h 不参与 L1（修复历史已恢复异常重复报警）。
+ *   4.3.2 冷却：L1 冷却 4h，日级/点测 L2/L3 与已确认告警冷却更长（在 index.js 落库层实现）。
+ *   4.3.3 持续性：单点异常不告警。连续指标要求持续时长且相邻点间隔合理；点测指标要求 24h 内复测确认；
  *         日级指标要求连续 N 天。
  *   4.3.4 个体基线优先：L2/L3 相对本人基线；无基线不报（学习期内只记录）。
- *   4.2  夜间 22:00–07:00（北京时间）：L2/L3 标记 deferred，早 8 点汇总；L1 照常；
+ *   4.2  夜间 22:00–07:00（北京时间）：L2/L3 标记 deferred，早 8 点汇总；L1 与紧急低电量照常；
  *        数据中断夜间 >12h 才推。
- *   4.4  新用户前 7 天学习期：抑制 L2/L3 健康告警，L1（持续+新鲜）与 L0 系统告警不受影响。
+ *   4.4  新用户前 7 天学习期（结合档案 createdAt 与最早样本时间，防止查询窗口截断导致永久卡学习期）：
+ *        抑制 L2/L3 健康告警，L1（持续+新鲜）与系统告警不受影响。
  *
- * 阈值只保留"持续/复测确认后"的 L1 临界值与 L2 参考带；
- * 体温绝对阈值不可用（腕温≠核心温度），只做基线偏移。
  * 与客户端 MetricCatalog.kt 的 id 必须一致（test/contract.test.js 做漂移守卫）。
  */
 
@@ -25,41 +24,66 @@ const LEARNING_DAYS = 7          // 4.4
 const QUIET_START = 22           // 4.2
 const QUIET_END = 7
 
+/** 手机本机与系统派生指标集合 —— 与穿戴设备生理指标分离计算新鲜度，避免手机统计掩盖手表断连 */
+const PHONE_METRICS = new Set([
+  'phone_screen_minutes',
+  'phone_unlock_count',
+  'phone_idle_hours',
+  'phone_night_minutes',
+  'storage_used_pct',
+  'storage_free_gb',
+  'ram_used_pct',
+  'battery_level',
+  'data_freshness',
+  'wear_status'
+])
+
 /**
  * 指标表。id 与 MetricCatalog.kt 一致。
- * l1: { spanMin, points } 持续性要求；lookbackH 确认窗口（点测指标可回看更久，但最新点必须新鲜）
- * band: L2 参考带（需复测/反复确认）；trend: 日级趋势规则
+ * l1: { spanMin, points, maxGapMin } 持续性要求；band: L2 参考带；trend: 日级趋势规则
  */
 const METRICS = {
-  heart_rate:               { label: '心率',       unit: '次/分',  critLow: 45,  critHigh: 130, warnLow: 50,  warnHigh: 110, reliability: 'medium', l1: { spanMin: 10, points: 2 }, l2: { spanMin: 30, points: 2 } },
-  resting_heart_rate:       { label: '静息心率',   unit: '次/分',  critLow: 45,  critHigh: 120, reliability: 'high',   l1: { spanMin: 10, points: 2 }, drift: { delta: 15, days: 2 } },
-  spo2:                     { label: '血氧',       unit: '%',      critLow: 90,  bandLow: 90, bandHigh: 94, reliability: 'medium', l1: { spanMin: 1, points: 2 }, recur: { count: 3, windowH: 24 } },
-  respiratory_rate:         { label: '呼吸频率',   unit: '次/分',  critLow: 8,   critHigh: 26, warnLow: 10, warnHigh: 22, reliability: 'medium', l1: { spanMin: 10, points: 2 }, nightly: { nights: 2 } },
-  body_temperature:         { label: '体温',       unit: '℃',     reliability: 'low',    baselineShift: { delta: 1.5, points: 2, windowH: 24 } },
-  blood_pressure_systolic:  { label: '收缩压',     unit: 'mmHg',   critLow: 80,  critHigh: 180, warnLow: 90, warnHigh: 160, reliability: 'medium', recheck: { count: 2, windowH: 24 } },
-  blood_pressure_diastolic: { label: '舒张压',     unit: 'mmHg',   critLow: 50,  critHigh: 110, warnLow: 60, warnHigh: 100, reliability: 'medium', recheck: { count: 2, windowH: 24 } },
-  blood_glucose:            { label: '血糖',       unit: 'mmol/L', critLow: 3.0, critHigh: 16.7, warnLow: 3.9, warnHigh: 11.1, reliability: 'high', recheck: { count: 2, windowH: 24 } },
-  hrv_rmssd:                { label: '心率变异性', unit: 'ms',     reliability: 'low',    trend: { ratio: 0.7, days: 5 } },
-  skin_temperature:         { label: '皮肤温度',   unit: '℃',     reliability: 'low' },
-  steps:                    { label: '步数',       unit: '步',     reliability: 'high',   trend: { ratio: 0.6, days: 3 } },
-  sleep_duration:           { label: '睡眠时长',   unit: '小时',   warnLow: 5, reliability: 'medium', trend: { below: 5, days: 3 } },
-  weight:                   { label: '体重',       unit: 'kg',     reliability: 'medium' },
-  distance:                 { label: '距离',       unit: 'km',     reliability: 'high' },
-  phone_screen_minutes:     { label: '手机使用时长', unit: '分钟', reliability: 'high' },
-  phone_unlock_count:       { label: '解锁次数',   unit: '次',     reliability: 'high' },
-  phone_idle_hours:         { label: '白天无解锁时长', unit: '小时', reliability: 'high', idle: { hours: 6 } },
-  phone_night_minutes:      { label: '深夜手机使用', unit: '分钟', reliability: 'high', trend: { above: 30, days: 3 } }
+  heart_rate:               { label: '心率',           unit: '次/分',  critLow: 45,  critHigh: 130, warnLow: 50,  warnHigh: 110, reliability: 'medium', l1: { spanMin: 10, points: 2, maxGapMin: 60 }, l2: { spanMin: 30, points: 2, maxGapMin: 60 } },
+  resting_heart_rate:       { label: '静息心率',       unit: '次/分',  critLow: 45,  critHigh: 120, reliability: 'high',   l1: { spanMin: 10, points: 2, maxGapMin: 180 }, drift: { delta: 15, days: 2 } },
+  spo2:                     { label: '血氧',           unit: '%',      critLow: 89,  bandLow: 90, bandHigh: 94, reliability: 'medium', l1: { spanMin: 1, points: 2, maxGapMin: 30 }, recur: { count: 3, windowH: 24 } },
+  respiratory_rate:         { label: '呼吸频率',       unit: '次/分',  critLow: 8,   critHigh: 26, warnLow: 10, warnHigh: 22, reliability: 'medium', l1: { spanMin: 10, points: 2, maxGapMin: 120 }, nightly: { nights: 2 } },
+  body_temperature:         { label: '体温',           unit: '℃',     reliability: 'low',    baselineShift: { delta: 1.5, points: 2, windowH: 24 } },
+  blood_pressure_systolic:  { label: '收缩压',         unit: 'mmHg',   critLow: 80,  critHigh: 180, warnLow: 90, warnHigh: 160, reliability: 'medium', recheck: { count: 2, windowH: 24 } },
+  blood_pressure_diastolic: { label: '舒张压',         unit: 'mmHg',   critLow: 50,  critHigh: 110, warnLow: 60, warnHigh: 100, reliability: 'medium', recheck: { count: 2, windowH: 24 } },
+  blood_glucose:            { label: '血糖',           unit: 'mmol/L', critLow: 3.0, critHigh: 16.7, warnLow: 3.9, warnHigh: 11.1, reliability: 'high', recheck: { count: 2, windowH: 24 } },
+  hrv_rmssd:                { label: '心率变异性',     unit: 'ms',     reliability: 'low',    trend: { ratio: 0.7, days: 5 } },
+  skin_temperature:         { label: '皮肤温度',       unit: '℃',     reliability: 'low' },
+  steps:                    { label: '步数',           unit: '步',     reliability: 'high',   trend: { ratio: 0.6, days: 3 } },
+  sleep_duration:           { label: '睡眠时长',       unit: '小时',   warnLow: 5, reliability: 'medium', trend: { below: 5, days: 3 } },
+  weight:                   { label: '体重',           unit: 'kg',     reliability: 'medium' },
+  distance:                 { label: '距离',           unit: 'km',     reliability: 'high' },
+  phone_screen_minutes:     { label: '手机使用时长',   unit: '分钟',   reliability: 'high' },
+  phone_unlock_count:       { label: '解锁次数',       unit: '次',     reliability: 'high' },
+  phone_idle_hours:         { label: '白天无解锁时长', unit: '小时',   reliability: 'high',   idle: { hours: 6 } },
+  phone_night_minutes:      { label: '深夜手机使用',   unit: '分钟',   reliability: 'high',   trend: { above: 30, days: 3 } },
+  storage_used_pct:         { label: '存储空间占用',   unit: '%',      reliability: 'high',   warnHigh: 90 },
+  storage_free_gb:          { label: '剩余存储空间',   unit: 'GB',     reliability: 'high' },
+  ram_used_pct:             { label: '运行内存占用',   unit: '%',      reliability: 'high' }
 }
 
-/** 基础病/用药修正（与 ConditionCatalog.kt 对应，只保留会改变判定的） */
+/** 基础病/用药修正（与 ConditionCatalog.kt 对应） */
 const CONDITION_ADJUST = {
-  copd:          { spo2: { mode: 'baseline_delta', delta: -3 } },
-  heart_failure: { spo2: { bandLow: 92 }, weight: { gainAlert: 2 } },
-  beta_blocker:  { resting_heart_rate: { critHigh: 105 }, heart_rate: { warnHigh: 100, critHigh: 115 } },
-  pacemaker:     { heart_rate: { disable: true }, resting_heart_rate: { disable: true }, hrv_rmssd: { disable: true } },
-  hypertension:  { blood_pressure_systolic: { warnHigh: 170, critHigh: 190 } },
-  diabetes:      { blood_glucose: { warnLow: 4.4 } },
-  sleep_apnea:   { spo2: { recurCount: 4 } }
+  copd:              { spo2: { mode: 'baseline_delta', delta: -3 } },
+  heart_failure:     { spo2: { bandLow: 90, bandHigh: 94, recurCount: 2 }, weight: { gainAlert: 2 } },
+  beta_blocker:      { resting_heart_rate: { critHigh: 105, critLow: 40 }, heart_rate: { warnHigh: 100, critHigh: 115, warnLow: 45, critLow: 40 } },
+  pacemaker:         { heart_rate: { disable: true }, resting_heart_rate: { disable: true }, hrv_rmssd: { disable: true } },
+  hypertension:      { blood_pressure_systolic: { warnHigh: 170, critHigh: 190 } },
+  antihypertensive:  { blood_pressure_diastolic: { warnLow: 60 }, blood_pressure_systolic: { warnLow: 95 } },
+  diabetes:          { blood_glucose: { warnLow: 4.4 } },
+  diabetes_t1:       { blood_glucose: { warnLow: 4.4 } },
+  insulin:           { blood_glucose: { warnLow: 4.4 } },
+  sleep_apnea:       { spo2: { recurCount: 4 } },
+  hyperthyroid:      { resting_heart_rate: { critHigh: 125 }, heart_rate: { warnHigh: 115 } },
+  anemia:            { resting_heart_rate: { critHigh: 125 }, heart_rate: { warnHigh: 115 } },
+  hypothyroid:       { resting_heart_rate: { critLow: 42 }, heart_rate: { warnLow: 46, critLow: 42 } },
+  alzheimer:         { phone_idle_hours: { idleHours: 4 } },
+  dementia_vascular: { phone_idle_hours: { idleHours: 4 } },
+  insomnia:          { sleep_duration: { trendBelow: 4 } }
 }
 
 function num(v) { return typeof v === 'number' && isFinite(v) ? v : null }
@@ -80,7 +104,7 @@ function trimmedMean(arr) {
   return core.reduce((s, v) => s + v, 0) / core.length
 }
 
-/** 按本地日聚合：steps 取MAX（客户端传的是当日累计快照，求和会翻倍）；sleep 求和（主睡+午睡）；其余中位数 */
+/** 按本地日聚合：steps 取 MAX（客户端传当日累计快照）；sleep 求和（主睡+午睡）；其余中位数 */
 function dailySeries(points, mode) {
   const byDay = new Map()
   for (const p of points) {
@@ -90,7 +114,12 @@ function dailySeries(points, mode) {
   }
   const out = []
   for (const [day, vals] of byDay) {
-    out.push({ day, value: mode === 'sum' ? vals.reduce((s, v) => s + v, 0) : median(vals) })
+    const value = mode === 'sum'
+      ? vals.reduce((s, v) => s + v, 0)
+      : mode === 'max'
+        ? Math.max(...vals)
+        : median(vals)
+    out.push({ day, value })
   }
   return out.sort((a, b) => a.day - b.day)
 }
@@ -123,23 +152,35 @@ function computeBaselines(byMetric, nowMs, manual = {}) {
   return base
 }
 
-/** 在升序点列中找满足谓词的最长连续段，返回 {span, count, worst} */
-function sustainedRun(points, pred, worstFn) {
-  let best = null, cur = null
+/**
+ * 在升序点列中找满足谓词的连续段，返回最近一段满足门槛的段（优先最近活跃段，其次最长段）。
+ * maxGapMs：相邻异常点的最大允许间隔，防止跨天孤立点被算成"持续 22 小时"。
+ */
+function sustainedRun(points, pred, worstFn, maxGapMs = Infinity) {
+  const runs = []
+  let cur = null
   for (const p of points) {
     if (pred(p.v)) {
-      if (!cur) cur = { first: p.t, last: p.t, count: 1, worst: p.v }
-      else { cur.last = p.t; cur.count++; cur.worst = worstFn(cur.worst, p.v) }
-      if (!best || (cur.last - cur.first) > (best.last - best.first)) best = { ...cur }
-    } else cur = null
+      if (!cur || (p.t - cur.last) > maxGapMs) {
+        if (cur) runs.push(cur)
+        cur = { first: p.t, last: p.t, count: 1, worst: p.v }
+      } else {
+        cur.last = p.t
+        cur.count++
+        cur.worst = worstFn(cur.worst, p.v)
+      }
+    } else {
+      if (cur) { runs.push(cur); cur = null }
+    }
   }
-  return best
+  if (cur) runs.push(cur)
+  return runs
 }
 
 function evaluate(samples, profile = {}, opt = {}) {
   const nowMs = num(opt.nowMs) !== null ? opt.nowMs : Date.now()
   const device = opt.device || null
-  const conditions = (profile && profile.conditions) || []
+  const conditions = Array.isArray(profile && profile.conditions) ? profile.conditions : []
   const alerts = []
 
   // 分组 + 排序（不依赖输入顺序）
@@ -153,15 +194,34 @@ function evaluate(samples, profile = {}, opt = {}) {
   }
   for (const k of Object.keys(byMetric)) byMetric[k].sort((a, b) => a.t - b.t)
 
-  const allPoints = Object.values(byMetric).flat()
+  const allEntries = Object.entries(byMetric)
+  const allPoints = allEntries.flatMap(([, pts]) => pts)
+  const wearablePoints = allEntries
+    .filter(([metric]) => !PHONE_METRICS.has(metric))
+    .flatMap(([, pts]) => pts)
+
   const firstTs = allPoints.length ? Math.min(...allPoints.map(p => p.t)) : null
-  const learning = firstTs !== null && (nowMs - firstTs) < LEARNING_DAYS * DAY
+  const createdMs = profile && profile.createdAt ? Date.parse(profile.createdAt) : NaN
+  const anchors = []
+  if (firstTs !== null) anchors.push(firstTs)
+  if (isFinite(createdMs)) anchors.push(createdMs)
+  const anchorTs = anchors.length ? Math.min(...anchors) : null
+
+  const learning = anchorTs !== null && (nowMs - anchorTs) < LEARNING_DAYS * DAY
   const baselines = computeBaselines(byMetric, nowMs, (profile && profile.baseline) || {})
   const quiet = isQuiet(nowMs)
 
   const eff = (metric) => {
     const def = METRICS[metric]
-    const e = { ...def, disabled: false, mode: 'absolute', delta: null, recurCount: def.recur ? def.recur.count : null }
+    const e = {
+      ...def,
+      trend: def.trend ? { ...def.trend } : undefined,
+      idle: def.idle ? { ...def.idle } : undefined,
+      disabled: false,
+      mode: 'absolute',
+      delta: null,
+      recurCount: def.recur ? def.recur.count : null
+    }
     for (const c of conditions) {
       const adj = CONDITION_ADJUST[c] && CONDITION_ADJUST[c][metric]
       if (!adj) continue
@@ -170,6 +230,8 @@ function evaluate(samples, profile = {}, opt = {}) {
         else if (k === 'mode') e.mode = adj.mode
         else if (k === 'delta') e.delta = adj.delta
         else if (k === 'recurCount') e.recurCount = adj.recurCount
+        else if (k === 'idleHours' && e.idle) e.idle.hours = adj.idleHours
+        else if (k === 'trendBelow' && e.trend) e.trend.below = adj.trendBelow
         else e[k] = adj[k]
       }
     }
@@ -189,18 +251,21 @@ function evaluate(samples, profile = {}, opt = {}) {
     })
   }
 
-  /* ---------- Q1 急性安全（持续性 + 新鲜度） ---------- */
+  /* ---------- Q1 急性安全（持续性 + 异常段本身必须新鲜） ---------- */
 
   const vitalL1 = (metric) => {
     const e = eff(metric)
     if (e.disabled || !e.l1) return
     const pts = (byMetric[metric] || []).filter(p => p.t >= nowMs - (e.lookbackH || 24) * HOUR)
     if (!pts.length) return
-    const newest = pts[pts.length - 1]
-    if (nowMs - newest.t > FRESH_L1_H * HOUR) return   // 4.3.1 最新点必须新鲜
+    const maxGapMs = (e.l1.maxGapMin || 60) * 60 * 1000
+    const spanMs = e.l1.spanMin * 60 * 1000
+
     const check = (pred, worstFn, ruleId, tpl) => {
-      const run = sustainedRun(pts, pred, worstFn)
-      if (run && run.count >= e.l1.points && (run.last - run.first) >= e.l1.spanMin * 60 * 1000) {
+      const runs = sustainedRun(pts, pred, worstFn, maxGapMs)
+        .filter(r => r.count >= e.l1.points && (r.last - r.first) >= spanMs && (nowMs - r.last) <= FRESH_L1_H * HOUR)
+      if (runs.length > 0) {
+        const run = runs[runs.length - 1]
         push('L1', ruleId, metric, run.worst, tpl(run.worst), 'health',
           { points: run.count, spanMin: Math.round((run.last - run.first) / 60000) })
       }
@@ -215,12 +280,18 @@ function evaluate(samples, profile = {}, opt = {}) {
     const e = eff('heart_rate')
     if (!e.disabled && e.l2) {
       const pts = (byMetric.heart_rate || []).filter(p => nowMs - p.t <= FRESH_L1_H * HOUR)
-      const runHigh = sustainedRun(pts, v => v >= e.warnHigh, Math.max)
-      if (runHigh && runHigh.count >= e.l2.points && runHigh.last - runHigh.first >= e.l2.spanMin * 60 * 1000) {
+      const maxGapMs = (e.l2.maxGapMin || 60) * 60 * 1000
+      const spanMs = e.l2.spanMin * 60 * 1000
+      const runsHigh = sustainedRun(pts, v => v >= e.warnHigh, Math.max, maxGapMs)
+        .filter(r => r.count >= e.l2.points && (r.last - r.first) >= spanMs)
+      if (runsHigh.length > 0) {
+        const runHigh = runsHigh[runsHigh.length - 1]
         push('L2', 'heart_rate_warn_high', 'heart_rate', runHigh.worst, `心率偏高：${runHigh.worst}次/分，持续半小时以上`, 'health', { points: runHigh.count })
       }
-      const runLow = sustainedRun(pts, v => v <= e.warnLow, Math.min)
-      if (runLow && runLow.count >= e.l2.points && runLow.last - runLow.first >= e.l2.spanMin * 60 * 1000) {
+      const runsLow = sustainedRun(pts, v => v <= e.warnLow, Math.min, maxGapMs)
+        .filter(r => r.count >= e.l2.points && (r.last - r.first) >= spanMs)
+      if (runsLow.length > 0) {
+        const runLow = runsLow[runsLow.length - 1]
         push('L2', 'heart_rate_warn_low', 'heart_rate', runLow.worst, `心率偏低：${runLow.worst}次/分，持续半小时以上`, 'health', { points: runLow.count })
       }
     }
@@ -243,7 +314,7 @@ function evaluate(samples, profile = {}, opt = {}) {
     }
   }
 
-  // 血氧：L1 <90 持续≥1min；L2 90–94 当日反复≥3次；COPD 用基线
+  // 血氧：L1 <90 持续≥1min；L2 90–94 当日反复≥3次（心衰≥2次）；COPD 用个人基线
   {
     const e = eff('spo2')
     if (!e.disabled) {
@@ -256,7 +327,6 @@ function evaluate(samples, profile = {}, opt = {}) {
               `血氧较个人基线(${b.value.toFixed(0)}%)下降≥${Math.abs(e.delta)}%`, 'health', { baseline: b.value, points: hits.length })
           }
         }
-        // 无基线 → 不用人群阈值（4.3.4），学习期自然覆盖
       } else {
         vitalL1('spo2')
         const band = (byMetric.spo2 || []).filter(p => nowMs - p.t <= (e.recur ? e.recur.windowH : 24) * HOUR && p.v >= e.bandLow && p.v <= e.bandHigh)
@@ -344,11 +414,11 @@ function evaluate(samples, profile = {}, opt = {}) {
   trendBelow('sleep_duration', 'sleep_short_trend', (th, n) => `睡眠时长连续${n}晚不足${th}小时`)
   trendBelow('hrv_rmssd', 'hrv_decline', (th, n) => `心率变异性连续${n}天低于个人基线的70%`)
 
-  // 深夜手机使用 >30min 连续3天
+  // 深夜手机使用 >30min 连续3天（按日取最大值，防止单日重复上报累加）
   {
     const e = eff('phone_night_minutes')
     if (e.trend) {
-      const daily = dailySeries(byMetric.phone_night_minutes || [], 'sum')
+      const daily = dailySeries(byMetric.phone_night_minutes || [], 'max')
       const last = daily.slice(-e.trend.days)
       if (last.length === e.trend.days &&
           last.every((d, i) => i === 0 || d.day === last[i - 1].day + 1) &&
@@ -359,7 +429,7 @@ function evaluate(samples, profile = {}, opt = {}) {
     }
   }
 
-  // 白天连续6h无解锁（指标本身已含持续时长；只在白天时段判定）
+  // 白天连续无解锁（默认6h，认知障碍放宽为4h；只在白天时段判定）
   {
     const e = eff('phone_idle_hours')
     const pts = byMetric.phone_idle_hours || []
@@ -373,8 +443,8 @@ function evaluate(samples, profile = {}, opt = {}) {
     }
   }
 
-  // 心衰体重快速增长：7天内 +2kg
-  {
+  // 心衰体重快速增长：仅当勾选了 heart_failure 时生效（修复无条件对所有人触发的 Bug）
+  if (conditions.includes('heart_failure')) {
     const adj = CONDITION_ADJUST.heart_failure && CONDITION_ADJUST.heart_failure.weight
     const gain = adj && adj.gainAlert
     const pts = (byMetric.weight || []).filter(p => nowMs - p.t <= 7 * DAY)
@@ -387,36 +457,73 @@ function evaluate(samples, profile = {}, opt = {}) {
     }
   }
 
-  /* ---------- Q3 系统可靠性（几乎不误报，价值最高） ---------- */
+  /* ---------- Q3 系统可靠性（穿戴断连独立于手机统计 + 低电量 + 存储空间预警） ---------- */
 
   {
-    let newest = allPoints.length ? Math.max(...allPoints.map(p => p.t)) : 0
-    if (!newest && device && device.lastReportAt) {
-      const t = Date.parse(device.lastReportAt)
-      if (isFinite(t)) newest = t
+    let wearableNewest = wearablePoints.length ? Math.max(...wearablePoints.map(p => p.t)) : 0
+    if (device && device.hcLatestTs) {
+      const hcTs = Date.parse(device.hcLatestTs)
+      if (isFinite(hcTs) && hcTs > wearableNewest) wearableNewest = hcTs
     }
-    if (newest > 0) {
-      const gapH = (nowMs - newest) / HOUR
+
+    let anyNewest = allPoints.length ? Math.max(...allPoints.map(p => p.t)) : 0
+    if (!anyNewest && device && device.lastReportAt) {
+      const t = Date.parse(device.lastReportAt)
+      if (isFinite(t)) anyNewest = t
+    }
+
+    // 若曾经接入过穿戴设备数据，则单独监控穿戴设备是否断采（不被手机屏幕统计掩盖）
+    const targetNewest = wearableNewest > 0 ? wearableNewest : anyNewest
+    const sourceLabel = wearableNewest > 0 ? '手环/手表数据' : '任何数据'
+    if (targetNewest > 0) {
+      const gapH = (nowMs - targetNewest) / HOUR
       if (gapH >= 12) {
         push('L1', 'data_stale_critical', 'data_freshness', +gapH.toFixed(1),
-          `已${gapH.toFixed(1)}小时没有收到任何数据（未佩戴/没电/应用被杀）`, 'system', { gapH: +gapH.toFixed(1) })
+          `已${gapH.toFixed(1)}小时没有收到${sourceLabel}（未佩戴/没电/断连）`, 'system', { gapH: +gapH.toFixed(1) })
       } else if (gapH >= 6 && !quiet) {
         push('L2', 'data_stale_warn', 'data_freshness', +gapH.toFixed(1),
-          `已${gapH.toFixed(1)}小时没有收到任何数据`, 'system', { gapH: +gapH.toFixed(1) })
+          `已${gapH.toFixed(1)}小时没有收到${sourceLabel}`, 'system', { gapH: +gapH.toFixed(1) })
       }
     }
+
     if (device && num(device.batteryPct) !== null && device.batteryPct < 20 && !device.charging) {
       push('L2', 'battery_low', 'battery_level', device.batteryPct,
         `采集手机电量${device.batteryPct}%，未在充电，请提醒充电`, 'system', {})
     }
+
+    // 机身存储空间剩余不足 10%（即使用率 >= 90%）提醒家属帮老人清理
+    const mem = device && device.memory ? device.memory : null
+    const storagePts = byMetric.storage_used_pct || []
+    const latestStorageSample = storagePts.length ? storagePts[storagePts.length - 1] : null
+    const usedPct = mem && num(mem.storageUsedPct) !== null
+      ? mem.storageUsedPct
+      : (latestStorageSample && (nowMs - latestStorageSample.t <= 24 * HOUR) ? latestStorageSample.v : null)
+    const freeGb = mem && num(mem.storageFreeGb) !== null ? mem.storageFreeGb : null
+
+    if (usedPct !== null && usedPct >= 90) {
+      const freeNote = freeGb !== null ? `，仅剩${freeGb.toFixed(1)}GB` : ''
+      push('L2', 'storage_low', 'storage_used_pct', +usedPct.toFixed(1),
+        `老人手机存储空间已占用${usedPct.toFixed(0)}%（剩余不足10%${freeNote}），建议帮老人清理缓存`,
+        'system', { usedPct: +usedPct.toFixed(1), freeGb })
+    }
   }
 
-  // 4.2 夜间静默：L2/L3 延迟到早8点汇总（L1 照常）
+  // 4.2 夜间静默：L2/L3 延迟到早8点汇总；L1 与紧急低电量(battery_low)照常发出，防止手机夜间关机
   for (const a of alerts) {
-    if (quiet && (a.severity === 'L2' || a.severity === 'L3')) a.deferred = true
+    if (quiet && (a.severity === 'L2' || a.severity === 'L3') && a.ruleId !== 'battery_low') {
+      a.deferred = true
+    }
   }
   return alerts
 }
 
-module.exports = { evaluate, METRICS, CONDITION_ADJUST, computeBaselines, dailySeries, median, trimmedMean }
-
+module.exports = {
+  evaluate,
+  METRICS,
+  PHONE_METRICS,
+  CONDITION_ADJUST,
+  computeBaselines,
+  dailySeries,
+  median,
+  trimmedMean
+}

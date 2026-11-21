@@ -9,8 +9,9 @@ local.properties
 # Node
 node_modules/
 
-# 部署包（用 tools/build-api-zip.ps1 重建）
+# 部署包与本地健康导出产物
 elder-care/backend/dist/
+elder-care/tools/exports/
 
 # IDE / 系统
 .idea/

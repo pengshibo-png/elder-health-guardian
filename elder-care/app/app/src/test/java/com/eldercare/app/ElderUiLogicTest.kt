@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 老人端首页状态推导：绝不显示假数字，过期就说过期 */
+/** 老人端首页状态推导：绝不显示假数字，本机手机统计不伪装成手表在线 */
 class ElderUiLogicTest {
 
     private val now = java.time.Instant.parse("2026-11-18T02:00:00Z").toEpochMilli()
@@ -21,6 +21,18 @@ class ElderUiLogicTest {
         assertEquals("还没有收到数据", s.statusText)
         assertTrue(s.metrics.all { it.value == "—" && !it.hasData })
         assertEquals("奶奶，今天还好吗", s.title)
+    }
+
+    @Test
+    fun onlyPhoneSystemMetrics_doesNotFakeWatchConnected() {
+        val values = mapOf(
+            "phone_screen_minutes" to MetricValue(45.0, now - 60_000L),
+            "storage_used_pct" to MetricValue(68.0, now - 60_000L)
+        )
+        val s = ElderUiLogic.derive("奶奶", values, home, now)
+        assertFalse("仅有手机统计时不应谎称手表在线", s.statusOk)
+        assertFalse(s.hasAnyData)
+        assertEquals("还没有收到数据", s.statusText)
     }
 
     @Test

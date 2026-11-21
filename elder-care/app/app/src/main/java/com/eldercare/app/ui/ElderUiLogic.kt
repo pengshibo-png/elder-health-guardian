@@ -6,7 +6,7 @@ import java.util.Locale
 
 /**
  * 老人端首页的纯逻辑（无 Android 依赖，JVM 可单测）。
- * 原则：绝不显示假数字。没数据就是"—"，过期就说过期。
+ * 原则：绝不显示假数字。穿戴指标与手机自身统计分离计算新鲜度，避免本机内存/屏幕统计伪装成"手表刚更新"。
  */
 data class MetricValue(val value: Double, val tsMs: Long)
 
@@ -34,14 +34,29 @@ object ElderUiLogic {
     private const val MIN = 60_000L
     private const val HOUR = 3_600_000L
 
+    /** 手机自身统计指标 —— 不能用来代表穿戴设备在线 */
+    val PHONE_METRICS = setOf(
+        "phone_screen_minutes",
+        "phone_unlock_count",
+        "phone_idle_hours",
+        "phone_night_minutes",
+        "storage_used_pct",
+        "storage_free_gb",
+        "ram_used_pct",
+        "battery_level",
+        "data_freshness",
+        "wear_status"
+    )
+
     fun derive(
         name: String,
         values: Map<String, MetricValue>,
         homeMetrics: List<String>,
         nowMs: Long
     ): ElderUiState {
-        val latest = values.values.maxOfOrNull { it.tsMs }
-        val gap = if (latest != null) nowMs - latest else Long.MAX_VALUE
+        val wearableValues = values.filterKeys { it !in PHONE_METRICS }
+        val latest = wearableValues.values.maxOfOrNull { it.tsMs }
+        val gap = if (latest != null) (nowMs - latest).coerceAtLeast(0L) else Long.MAX_VALUE
 
         val statusOk = latest != null && gap < 6 * HOUR
         val statusText = when {
@@ -64,7 +79,7 @@ object ElderUiLogic {
             if (mv == null) {
                 ElderMetricUi(id, def.label, "—", def.unit, "暂无数据", false)
             } else {
-                val age = nowMs - mv.tsMs
+                val age = (nowMs - mv.tsMs).coerceAtLeast(0L)
                 val hint = when {
                     age < 30 * MIN -> "刚测的"
                     age < 6 * HOUR -> "${age / HOUR} 小时前测的"
@@ -74,14 +89,15 @@ object ElderUiLogic {
             }
         }
 
+        val hasWearableData = wearableValues.isNotEmpty()
         return ElderUiState(
             title = "$name，今天还好吗",
             statusText = statusText,
             freshnessText = freshnessText,
             statusOk = statusOk,
-            hasAnyData = values.isNotEmpty(),
+            hasAnyData = hasWearableData,
             metrics = metrics,
-            footer = if (values.isNotEmpty()) "数据来自佩戴的手表" else "还没有收到手表数据，连接后自动显示"
+            footer = if (hasWearableData) "数据来自佩戴的手表" else "还没有收到手表数据，连接后自动显示"
         )
     }
 

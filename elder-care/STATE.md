@@ -31,7 +31,8 @@
 | T-06 | db.js 档案覆盖 bug | 核对 SDK 源码：set()=整体替换，每15min上报抹掉baseline；改 update() 合并 |
 | T-07 | 后端集成修复 | 冷却/deferred晨间释放/ack状态白名单/空数据告警；10项集成测试全过 |
 | T-08 | 客户端真实数据链路 | HC分页+日步数聚合+时间序列；UsageStats零硬件采集器；家属端轮询真实告警+确认；老人首页真实数值；10010拨号修复；角色持久化 |
-| T-09 | 部署包重建 | api.zip 5.2MB 含 node_modules（旧包11KB无依赖，上云必崩）；tools/build-api-zip.ps1 先测试后打包 |
+| T-09 | 部署包重建 | api.zip 含 node_modules；tools/build-api-zip.ps1 先测试后打包（修复 PowerShell 5.1 编码报错） |
+| T-13 | 审查 Bug 清零 + 手机分应用时长与存储 | 修复 Android 14/15+ HC 授权与后台读取、采集端配网与角色切换、CloudBase 1000条截断与SDK错误码/禁止_id更新、步数MAX与心衰条件守卫、穿戴新鲜度分离；新增分软件使用时长排行、解锁次数、机身存储(ROM,<10%提醒)与运行内存(RAM)及家属端「手机」面板；41项后端测试 + 客户端单测全过 |
 
 ## 阻塞
 

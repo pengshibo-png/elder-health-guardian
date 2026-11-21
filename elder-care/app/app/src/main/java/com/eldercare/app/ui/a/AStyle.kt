@@ -164,7 +164,7 @@ fun ATabBar(items: List<String>, current: Int, onSelect: (Int) -> Unit) {
         Modifier
             .fillMaxWidth()
             .background(ScreenBg)
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 12.dp)
             .height(58.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -174,20 +174,21 @@ fun ATabBar(items: List<String>, current: Int, onSelect: (Int) -> Unit) {
             Column(
                 Modifier
                     .clickable { onSelect(index) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     label,
                     fontSize = 15.sp,
-                    letterSpacing = 2.sp,
+                    maxLines = 1,
+                    letterSpacing = 1.sp,
                     color = if (active) Pink else InkMuted,
                     fontWeight = if (active) FontWeight.Medium else FontWeight.Normal
                 )
                 Spacer(Modifier.height(5.dp))
                 Box(
                     Modifier
-                        .width(if (active) 22.dp else 0.dp)
+                        .width(if (active) 20.dp else 0.dp)
                         .height(1.dp)
                         .background(Pink)
                 )

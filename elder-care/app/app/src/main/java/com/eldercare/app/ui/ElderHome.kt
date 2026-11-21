@@ -17,25 +17,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eldercare.app.ui.a.ARule
+import com.eldercare.app.ui.a.ATitle
+import com.eldercare.app.ui.a.Quote
 
 /**
- * 老人端首页。设计原则：
- * 1. 一屏只回答一个问题——"我现在好不好"
- * 2. 不放图表，不超过 3 个指标
- * 3. 字号最小 16sp，主要数字大号，按钮高 68dp
- * 4. 只有一个红色用途：真告警
- *
- * v2：全部数值来自 ElderUiState（真实采集缓存）。
- * 没数据显式说"暂无数据"，绝不显示写死的 72/96/1240。
+ * 老人端首页 · 对齐「A · 胭脂宣纸」排版规范：
+ * 1. 宣纸底 + 衬线标题 + 1dp 细线分隔，去掉厚重卡片
+ * 2. 不放图表，不超过 3 个大字指标（42sp 冷灰蓝数字）
+ * 3. 主按钮高 68dp，触控清晰，一键拨打家人电话
  */
 @Composable
 fun ElderHome(
@@ -43,98 +42,114 @@ fun ElderHome(
     onCall: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val statusColor = if (state.statusOk) Cool else AlertAmber
+
     Column(
         Modifier
             .fillMaxSize()
-            .background(Mist)
+            .background(ScreenBg)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp)
-            .padding(top = 40.dp, bottom = 32.dp)
+            .padding(horizontal = 32.dp)
+            .padding(top = 44.dp, bottom = 32.dp)
     ) {
-        Text(state.title, style = MaterialTheme.typography.headlineMedium, color = Ink)
-        Spacer(Modifier.height(6.dp))
+        ATitle(state.title)
+        Spacer(Modifier.height(10.dp))
         Text(state.footer, fontSize = 17.sp, color = InkMuted)
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(28.dp))
+        ARule()
+        Spacer(Modifier.height(20.dp))
 
-        // 状态卡：只给一个结论，不给过程
-        Surface(color = if (state.statusOk) ForestSoft else AmberSoft, shape = RoundedCornerShape(26.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).background(statusColor, CircleShape))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    state.statusText,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColor
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(state.freshnessText, fontSize = 16.sp, color = InkMuted)
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        ARule()
+
+        state.metrics.forEach { m ->
             Row(
-                Modifier.fillMaxWidth().padding(22.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().padding(vertical = 22.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
-                Box(Modifier.size(14.dp).background(if (state.statusOk) Forest else Amber, CircleShape))
-                Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(
-                        state.statusText,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (state.statusOk) Forest else Amber
-                    )
+                    Text(m.label, fontSize = 19.sp, color = Ink)
                     Spacer(Modifier.height(4.dp))
-                    Text(state.freshnessText, fontSize = 16.sp, color = InkMuted)
+                    Text(m.hint, fontSize = 15.sp, color = InkMuted)
                 }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        m.value,
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Light,
+                        color = if (m.hasData) Cool else InkMuted
+                    )
+                    if (m.unit.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            m.unit,
+                            fontSize = 16.sp,
+                            color = InkMuted,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
+                }
+            }
+            ARule()
+        }
+
+        Spacer(Modifier.height(30.dp))
+
+        Quote(
+            if (state.statusOk && state.hasAnyData) "都挺好，\n不用惦记。"
+            else "还没连上数据，\n有事随时给家里打电话。",
+            muted = !(state.statusOk && state.hasAnyData)
+        )
+
+        Spacer(Modifier.height(32.dp))
+
+        Surface(
+            color = Pink,
+            shape = RoundedCornerShape(8.dp),
+            onClick = onCall,
+            modifier = Modifier.fillMaxWidth().height(68.dp)
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("打电话给家人", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
             }
         }
 
         Spacer(Modifier.height(18.dp))
 
-        state.metrics.forEachIndexed { i, m ->
-            if (i > 0) Spacer(Modifier.height(14.dp))
-            MetricTile(
-                label = m.label,
-                value = m.value,
-                unit = m.unit,
-                hint = m.hint,
-                accent = if (m.hasData) Forest else InkMuted,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Surface(color = CardWhite, shape = RoundedCornerShape(22.dp)) {
-            Text(
-                if (state.statusOk && state.hasAnyData) "都挺好的，不用惦记。有不舒服会告诉家里人。"
-                else "数据还没连上。点下面的按钮给家里人打个电话，或让家里人看看设置。",
-                modifier = Modifier.padding(22.dp),
-                fontSize = 18.sp,
-                lineHeight = 28.sp,
-                color = Ink
-            )
-        }
-
-        Spacer(Modifier.height(26.dp))
-
-        BigButton(
-            text = "打电话给家人",
-            container = Forest,
-            content = androidx.compose.ui.graphics.Color.White,
-            onClick = onCall
-        )
-
-        Spacer(Modifier.height(14.dp))
-
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "数据没更新？点这里",
-                fontSize = 17.sp,
+                "数据没更新？点这里检查",
+                fontSize = 16.sp,
+                color = Pink,
+                modifier = Modifier.clickable { onOpenSettings() }.padding(vertical = 10.dp)
+            )
+            Text(
+                "家属设置",
+                fontSize = 15.sp,
                 color = InkMuted,
-                modifier = Modifier.clickable { onOpenSettings() }.padding(8.dp)
+                modifier = Modifier.clickable { onOpenSettings() }.padding(vertical = 10.dp)
             )
         }
-
-        Spacer(Modifier.height(28.dp))
-
-        Text(
-            "设置",
-            modifier = Modifier.fillMaxWidth().clickable { onOpenSettings() }.padding(8.dp),
-            fontSize = 13.sp,
-            color = InkMuted
-        )
     }
 }
