@@ -236,3 +236,10 @@ node elder-care/tools/export-mi-fitness-all.js --ingest http://127.0.0.1:8787/ap
 详见 [`elder-care/STATE.md`](elder-care/STATE.md)：
 - **已完成**：规则引擎 v2.1、CloudBase 数据层与分流查询、客户端真实 Health Connect 20 项指标读取、UsageEvents 精确窗口裁剪、手机独立面板（分应用时长/ROM/RAM）、小米运动健康导出与离线导入、本地联调服务、前后端 63 项自动化测试全通过。
 - **待推进**：CloudBase HTTP 访问地址线上全链路联调、真实推送通道（腾讯云短信 / TPNS）、老人真机 72 小时后台保活测试、目标穿戴设备实机探针验货。
+
+---
+
+## 作者与作品主页 / Author & Showcase
+
+- **作品详情页**：[银龄守护 · Elder Health Guardian](https://pengshibo.com/works/elder-health-guardian/)
+- **作者官网**：[柔水.DESIGN（彭世博） · pengshibo.com](https://pengshibo.com/)
